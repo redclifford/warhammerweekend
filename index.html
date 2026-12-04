@@ -2210,6 +2210,25 @@
   </div>
 </div>
 
+<div class="vp-modal army-delete-modal hidden" id="download-confirm-modal" aria-hidden="true">
+  <div class="vp-modal-backdrop" id="download-confirm-backdrop"></div>
+  <div class="vp-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="download-confirm-title">
+    <div class="vp-modal-header">
+      <div>
+        <h3 class="vp-modal-title" id="download-confirm-title">Resultaat verzenden</h3>
+      </div>
+      <div class="vp-modal-header-right">
+        <button type="button" class="vp-modal-close" id="download-confirm-close" aria-label="Sluit venster">×</button>
+      </div>
+    </div>
+    <p class="army-delete-copy">Wil je de afbeelding van het resultaat downloaden?</p>
+    <div class="army-delete-actions">
+      <button type="button" class="secondary-button" id="download-confirm-no">Nee</button>
+      <button type="button" class="button" id="download-confirm-yes">Ja</button>
+    </div>
+  </div>
+</div>
+
     <div id="success-view" class="hidden">
       <div class="card">
         <div class="card-body">
@@ -4446,12 +4465,67 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-    el.scoreForm.addEventListener("submit", async (e) => {
+    const downloadConfirmModal = document.getElementById("download-confirm-modal");
+    const downloadConfirmYes = document.getElementById("download-confirm-yes");
+    const downloadConfirmNo = document.getElementById("download-confirm-no");
+    let isSubmittingScore = false;
+
+    function openDownloadConfirmModal() {
+      downloadConfirmModal.classList.remove("hidden");
+      downloadConfirmModal.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeDownloadConfirmModal() {
+      downloadConfirmModal.classList.add("hidden");
+      downloadConfirmModal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    }
+
+    async function handleDownloadChoice(shouldDownload) {
+      if (isSubmittingScore) return;
+      isSubmittingScore = true;
+      downloadConfirmYes.disabled = true;
+      downloadConfirmNo.disabled = true;
+      closeDownloadConfirmModal();
+
+      try {
+        if (shouldDownload) {
+          try {
+            await downloadResultAsPng();
+          } catch (error) {
+            console.error("Downloaden van resultaat mislukt:", error);
+          }
+        }
+        await sendScoreForm();
+      } finally {
+        isSubmittingScore = false;
+        downloadConfirmYes.disabled = false;
+        downloadConfirmNo.disabled = false;
+      }
+    }
+
+    downloadConfirmYes.addEventListener("click", () => handleDownloadChoice(true));
+    downloadConfirmNo.addEventListener("click", () => handleDownloadChoice(false));
+    document.getElementById("download-confirm-close").addEventListener("click", closeDownloadConfirmModal);
+    document.getElementById("download-confirm-backdrop").addEventListener("click", closeDownloadConfirmModal);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !downloadConfirmModal.classList.contains("hidden")) {
+        closeDownloadConfirmModal();
+      }
+    });
+
+    el.scoreForm.addEventListener("submit", (e) => {
       e.preventDefault();
+      if (isSubmittingScore) return;
       const validationErrors = validateForm(form);
       renderErrors(validationErrors);
       if (Object.keys(validationErrors).length > 0) return;
 
+      openDownloadConfirmModal();
+    });
+
+    async function sendScoreForm() {
       const rows = buildRows(form);
 
       try {
@@ -4494,7 +4568,7 @@ document.addEventListener("keydown", (event) => {
           error.message || "Er ging iets mis bij het verzenden."
         );
       }
-    });
+    }
 
 
 
