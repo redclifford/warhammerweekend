@@ -1678,6 +1678,207 @@
       outline: 2px solid #2563eb;
       outline-offset: 2px;
     }
+
+    /* ===== Geplande matches ===== */
+    .planned-section .card-body { padding-top: 0; }
+    .planned-subtitle {
+      margin: 18px 0 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .planned-subtitle:first-child { margin-top: 0; }
+    .planned-intro {
+      margin: 0 0 12px;
+      font-size: 0.9rem;
+      color: #64748b;
+      line-height: 1.45;
+    }
+    .planned-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .planned-empty {
+      margin: 0;
+      padding: 14px 16px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 16px;
+      background: #ffffff;
+      color: #64748b;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+    .planned-match-card {
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #dbeafe;
+      border-radius: 16px;
+      background: #ffffff;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .planned-match-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    }
+    .planned-match-card.is-proposed { border-color: #fed7aa; background: #fffbf5; }
+    .planned-match-card.is-expired { opacity: 0.6; background: #f8fafc; border-color: #e2e8f0; }
+    .planned-date-tile {
+      flex: 0 0 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 8px 4px;
+      line-height: 1.05;
+    }
+    .planned-match-card.is-proposed .planned-date-tile { background: #9a3412; }
+    .planned-match-card.is-expired .planned-date-tile { background: #94a3b8; }
+    .planned-date-weekday, .planned-date-month {
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .planned-date-day { font-size: 1.6rem; font-weight: 900; margin: 2px 0; }
+    .planned-card-main { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+    .planned-card-time { margin: 0; font-size: 1.25rem; font-weight: 900; color: #0f172a; }
+    .planned-card-time span { font-size: 0.8rem; font-weight: 700; color: #64748b; margin-left: 6px; }
+    .planned-card-players { margin: 0; font-size: 0.98rem; font-weight: 800; color: #1e293b; }
+    .planned-card-players em { font-style: normal; font-weight: 600; color: #94a3b8; margin: 0 4px; }
+    .planned-card-status { margin: 0; font-size: 0.8rem; font-weight: 800; }
+    .planned-card-status.is-confirmed { color: #166534; }
+    .planned-card-status.is-proposed { color: #9a3412; }
+    .planned-card-status.is-expired { color: #64748b; }
+
+    .planned-matrix-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .planned-matrix {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 3px;
+      table-layout: fixed;
+      font-size: 0.85rem;
+    }
+    .planned-matrix th {
+      font-weight: 800;
+      color: #475569;
+      padding: 4px 2px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .planned-matrix th.planned-row-head {
+      width: 76px;
+      text-align: left;
+      color: #0f172a;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .planned-matrix td { padding: 0; }
+    .planned-cell {
+      width: 100%;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #64748b;
+      font: inherit;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    button.planned-cell { cursor: pointer; }
+    .planned-cell.is-self { background: #e2e8f0; border-color: #e2e8f0; color: #94a3b8; }
+    .planned-cell.is-open { background: #ffffff; border-style: dashed; border-color: #cbd5e1; color: #94a3b8; }
+    .planned-cell.is-open:hover { background: #eff6ff; border-color: #1d4ed8; color: #1d4ed8; }
+    .planned-cell.is-played { background: #ecfdf5; border-color: #bbf7d0; color: #166534; }
+    .planned-cell.is-awaiting { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+    .planned-cell.is-planned { background: #0f172a; border-color: #0f172a; color: #ffffff; }
+    .planned-cell.is-proposed { background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+    .planned-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: #475569;
+    }
+    .planned-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .planned-legend .planned-cell { width: 22px; height: 22px; font-size: 0.75rem; border-radius: 6px; }
+
+    .planned-modal .vp-modal-dialog { max-width: 520px; }
+    .planned-detail-when { margin: 0 0 4px; font-size: 1.05rem; font-weight: 800; color: #0f172a; }
+    .planned-detail-status { margin: 0 0 14px; font-size: 0.9rem; color: #475569; line-height: 1.45; }
+    .planned-form { display: grid; gap: 12px; }
+    .planned-form .field-group { margin-bottom: 0; }
+    .planned-who { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .planned-who-button {
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .planned-who-button.active { background: #0f172a; border-color: #0f172a; color: #ffffff; }
+    .planned-time-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+    .planned-time-row span { font-weight: 900; color: #475569; }
+    .planned-form input[type="date"],
+    .planned-form input[type="password"] {
+      width: 100%;
+      height: 48px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      font-size: 16px;
+      color: var(--text);
+      font-family: inherit;
+    }
+    .planned-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .planned-actions .result-action-button { padding: 9px 12px; }
+    .planned-form-buttons { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+    .planned-form-buttons .button,
+    .planned-form-buttons .secondary-button,
+    .planned-form-buttons .danger-button { min-width: 0; flex: 1 1 160px; }
+    .planned-message { margin: 0; font-size: 0.88rem; font-weight: 700; color: #991b1b; min-height: 1em; }
+    .planned-message.is-success { color: #166534; }
+
+    .vp-modal-download {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      border: 1px solid #bfdbfe;
+      background: #ffffff;
+      color: #1d4ed8;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .vp-modal-download:hover { background: #eff6ff; }
+    .vp-modal-download svg { width: 18px; height: 18px; display: block; }
+
+    @media (max-width: 640px) {
+      .planned-matrix { font-size: 0.78rem; border-spacing: 2px; }
+      .planned-matrix th.planned-row-head { width: 58px; }
+      .planned-cell { height: 30px; border-radius: 6px; }
+    }
 </style>
 </head>
 <body>
@@ -1731,7 +1932,14 @@
             <p class="vp-modal-eyebrow">Wedstrijdresultaat</p>
             <h3 class="vp-modal-title" id="result-detail-title">Resultaatdetails</h3>
           </div>
-          <button type="button" class="vp-modal-close" id="result-detail-close" aria-label="Sluit venster">×</button>
+          <div class="vp-modal-header-right">
+            <button type="button" class="vp-modal-download" id="result-detail-download" aria-label="Download resultaat als afbeelding" title="Download als afbeelding">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button type="button" class="vp-modal-close" id="result-detail-close" aria-label="Sluit venster">×</button>
+          </div>
         </div>
         <div id="result-detail-content"></div>
       </div>
@@ -1804,6 +2012,28 @@
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+      <div class="card sheet-card planned-section" id="planned-matches-section">
+        <div class="card-header">
+          <h2 class="card-title stand-title">Geplande matches</h2>
+          <button type="button" class="standings-refresh" id="planned-refresh">Ververs</button>
+        </div>
+        <div class="card-body">
+          <div id="planned-loading" class="standings-loading hidden">Geplande matches worden geladen...</div>
+          <div id="planned-error" class="standings-error hidden">De geplande matches konden niet worden geladen. Probeer het opnieuw via ‘Ververs’.</div>
+          <div id="planned-cards" class="planned-cards"></div>
+
+          <h3 class="planned-subtitle">Schema</h3>
+          <p class="planned-intro">Iedereen speelt één keer tegen iedereen. Tik op een open vakje om een match te plannen, of op een geplande match om die te bekijken.</p>
+          <div class="planned-matrix-wrap" id="planned-matrix"></div>
+          <div class="planned-legend">
+            <span><span class="planned-cell is-open">+</span> Open</span>
+            <span><span class="planned-cell is-proposed">?</span> Voorgesteld</span>
+            <span><span class="planned-cell is-planned">⚔︎</span> Gepland</span>
+            <span><span class="planned-cell is-awaiting">⏳</span> Uitslag wacht op bevestiging</span>
+            <span><span class="planned-cell is-played">✓</span> Gespeeld</span>
           </div>
         </div>
       </div>
@@ -2229,6 +2459,22 @@
   </div>
 </div>
 
+<div class="vp-modal planned-modal hidden" id="planned-modal" aria-hidden="true">
+  <div class="vp-modal-backdrop" id="planned-modal-backdrop"></div>
+  <div class="vp-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="planned-modal-title">
+    <div class="vp-modal-header">
+      <div>
+        <p class="vp-modal-eyebrow" id="planned-modal-eyebrow">Geplande match</p>
+        <h3 class="vp-modal-title" id="planned-modal-title">Match</h3>
+      </div>
+      <div class="vp-modal-header-right">
+        <button type="button" class="vp-modal-close" id="planned-modal-close" aria-label="Sluit venster">×</button>
+      </div>
+    </div>
+    <div id="planned-modal-content"></div>
+  </div>
+</div>
+
     <div id="success-view" class="hidden">
       <div class="card">
         <div class="card-body">
@@ -2246,7 +2492,7 @@
     </div>
 
     <div class="page-meta">
-      <span class="version-badge" aria-label="Versie 7.0">v7.0</span>
+      <span class="version-badge" aria-label="Versie 8.0">v8.0</span>
     </div>
   </div>
 
@@ -2822,6 +3068,32 @@
       return canvas;
     }
 
+    async function deliverPngBlob(blob, fileName) {
+      // iPhone/iPad: open het deelmenu, zodat de afbeelding met
+      // "Bewaar afbeelding" in Foto's kan worden opgeslagen.
+      if (isAppleMobileDevice() && typeof File === "function" && navigator.canShare) {
+        const file = new File([blob], fileName, { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file] });
+            return;
+          } catch (shareError) {
+            if (shareError && shareError.name === "AbortError") return;
+            console.warn("Delen mislukt, val terug op downloaden:", shareError);
+          }
+        }
+      }
+
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 4000);
+    }
+
     async function downloadResultAsPng() {
       try {
         const canvas = renderResultCanvas();
@@ -2834,29 +3106,7 @@
           .replace(/^-+|-+$/g, '') || 'resultaat';
         const fileName = `warhammer-${safeName}.png`;
 
-        // iPhone/iPad: open het deelmenu, zodat de afbeelding met
-        // "Bewaar afbeelding" in Foto's kan worden opgeslagen.
-        if (isAppleMobileDevice() && typeof File === "function" && navigator.canShare) {
-          const file = new File([blob], fileName, { type: "image/png" });
-          if (navigator.canShare({ files: [file] })) {
-            try {
-              await navigator.share({ files: [file] });
-              return;
-            } catch (shareError) {
-              if (shareError && shareError.name === "AbortError") return;
-              console.warn("Delen mislukt, val terug op downloaden:", shareError);
-            }
-          }
-        }
-
-        const downloadUrl = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 4000);
+        await deliverPngBlob(blob, fileName);
       } catch (error) {
         console.error('Resultaat exporteren mislukt:', error);
         alert('Het resultaat kon niet als afbeelding worden opgeslagen. Probeer het opnieuw.');
@@ -4368,6 +4618,7 @@ function closeArmyListSummary() {
 
       if (showArmyLists) {
         loadArmyLists();
+        loadPlannedMatches();
       }
     }
 
@@ -4619,6 +4870,704 @@ document.addEventListener("keydown", (event) => {
     closeResultDetails();
   }
 });
+
+    /* =========================
+       GEPLANDE MATCHES
+       ========================= */
+
+    const plannedEl = {
+      section: document.getElementById("planned-matches-section"),
+      refresh: document.getElementById("planned-refresh"),
+      loading: document.getElementById("planned-loading"),
+      error: document.getElementById("planned-error"),
+      cards: document.getElementById("planned-cards"),
+      matrix: document.getElementById("planned-matrix"),
+      modal: document.getElementById("planned-modal"),
+      modalEyebrow: document.getElementById("planned-modal-eyebrow"),
+      modalTitle: document.getElementById("planned-modal-title"),
+      modalContent: document.getElementById("planned-modal-content"),
+    };
+
+    let plannedMatches = [];
+    let plannedResultStatus = {};
+    let plannedLoaded = false;
+    let plannedBusy = false;
+
+    const PLANNED_WEEKDAYS = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+    const PLANNED_WEEKDAYS_LONG = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
+    const PLANNED_MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+    const PLANNED_MONTHS_LONG = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+
+    function getPlannedPlayerNames() {
+      return Array.from(document.querySelectorAll("#army-upload-player option"))
+        .map((option) => String(option.value || "").trim())
+        .filter(Boolean);
+    }
+
+    function plannedMatchKey(a, b) {
+      const names = [normalizeName(a), normalizeName(b)].sort();
+      return `__${names[0]}__${names[1]}`;
+    }
+
+    function plannedInitials(name) {
+      return String(name || "").trim().slice(0, 2);
+    }
+
+    // Huidige datum en tijd in Nederland, ongeacht de tijdzone van het toestel.
+    function plannedNowNl() {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/Amsterdam",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hour12: false,
+      }).formatToParts(new Date()).reduce((acc, part) => {
+        acc[part.type] = part.value;
+        return acc;
+      }, {});
+      const hour = parts.hour === "24" ? "00" : parts.hour;
+      return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${hour}:${parts.minute}` };
+    }
+
+    function plannedAddDays(dateString, days) {
+      const [y, m, d] = dateString.split("-").map(Number);
+      const date = new Date(Date.UTC(y, m - 1, d + days));
+      return date.toISOString().slice(0, 10);
+    }
+
+    function plannedDateParts(dateString) {
+      const [y, m, d] = String(dateString || "").split("-").map(Number);
+      const date = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+      return { year: y, month: (m || 1) - 1, day: d || 1, weekday: date.getUTCDay() };
+    }
+
+    function plannedLongDate(dateString) {
+      const p = plannedDateParts(dateString);
+      return `${PLANNED_WEEKDAYS_LONG[p.weekday]} ${p.day} ${PLANNED_MONTHS_LONG[p.month]} ${p.year}`;
+    }
+
+    function plannedRelativeLabel(dateString) {
+      const today = plannedNowNl().date;
+      if (dateString === today) return "Vandaag";
+      if (dateString === plannedAddDays(today, 1)) return "Morgen";
+      return "";
+    }
+
+    function isPlannedExpired(match) {
+      const now = plannedNowNl();
+      return `${match.date}T${match.time}` < `${now.date}T${now.time}`;
+    }
+
+    async function fetchPlannedMatches() {
+      const response = await fetch(`${SHEETS_WEBHOOK_URL}?action=plannedMatches&_=${Date.now()}`, {
+        method: "GET",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error(`HTTP fout: ${response.status}`);
+      const data = await response.json();
+      if (!data || !data.ok) throw new Error((data && data.error) || "Geplande matches konden niet worden geladen");
+      plannedMatches = Array.isArray(data.matches) ? data.matches : [];
+      plannedResultStatus = data.results && typeof data.results === "object" ? data.results : {};
+      plannedLoaded = true;
+    }
+
+    async function loadPlannedMatches() {
+      if (!plannedEl.section) return;
+      plannedEl.error.classList.add("hidden");
+      if (!plannedLoaded) plannedEl.loading.classList.remove("hidden");
+      plannedEl.refresh.disabled = true;
+      plannedEl.refresh.classList.add("is-loading");
+      try {
+        await fetchPlannedMatches();
+      } catch (error) {
+        console.error("Fout bij laden geplande matches:", error);
+        plannedEl.error.classList.remove("hidden");
+      } finally {
+        plannedEl.loading.classList.add("hidden");
+        plannedEl.refresh.disabled = false;
+        plannedEl.refresh.classList.remove("is-loading");
+        renderPlannedMatches();
+      }
+    }
+
+    function getPlannedForKey(matchKey) {
+      return plannedMatches.find((match) => match.matchKey === matchKey) || null;
+    }
+
+    function getPlannedPairState(a, b) {
+      const key = plannedMatchKey(a, b);
+      const resultStatus = String(plannedResultStatus[key] || "");
+      if (resultStatus === "confirmed") return { type: "played", key };
+      if (resultStatus === "pending") return { type: "awaiting", key };
+      const planned = getPlannedForKey(key);
+      if (planned) return { type: planned.status === "confirmed" ? "planned" : "proposed", key, planned };
+      return { type: "open", key };
+    }
+
+    function renderPlannedMatches() {
+      renderPlannedCards();
+      renderPlannedMatrix();
+    }
+
+    function renderPlannedCards() {
+      if (!plannedLoaded) {
+        plannedEl.cards.innerHTML = "";
+        return;
+      }
+
+      const upcoming = [];
+      const expired = [];
+      plannedMatches.forEach((match) => (isPlannedExpired(match) ? expired : upcoming).push(match));
+      const byTime = (a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`);
+      upcoming.sort(byTime);
+      expired.sort(byTime);
+      const ordered = upcoming.concat(expired);
+
+      if (!ordered.length) {
+        plannedEl.cards.innerHTML = '<p class="planned-empty">Er zijn nog geen matches gepland. Tik hieronder in het schema op een open vakje om er een te plannen.</p>';
+        return;
+      }
+
+      plannedEl.cards.innerHTML = ordered.map((match) => {
+        const p = plannedDateParts(match.date);
+        const expiredMatch = isPlannedExpired(match);
+        const proposed = match.status !== "confirmed";
+        const cls = expiredMatch ? "is-expired" : (proposed ? "is-proposed" : "is-confirmed");
+        const relative = plannedRelativeLabel(match.date);
+        let statusText = "Bevestigd";
+        if (expiredMatch) statusText = "Verlopen · nog geen uitslag";
+        else if (proposed) statusText = `Wacht op ${match.awaitingPlayer}`;
+        return `
+          <button type="button" class="planned-match-card ${cls}" data-planned-id="${escapeHtml(match.id)}">
+            <span class="planned-date-tile" aria-hidden="true">
+              <span class="planned-date-weekday">${PLANNED_WEEKDAYS[p.weekday]}</span>
+              <span class="planned-date-day">${p.day}</span>
+              <span class="planned-date-month">${PLANNED_MONTHS[p.month]}</span>
+            </span>
+            <span class="planned-card-main">
+              <p class="planned-card-time">${escapeHtml(match.time)}${relative ? `<span>${relative}</span>` : ""}</p>
+              <p class="planned-card-players">${escapeHtml(match.player1)}<em>vs</em>${escapeHtml(match.player2)}</p>
+              <p class="planned-card-status ${cls}">${escapeHtml(statusText)}</p>
+            </span>
+          </button>`;
+      }).join("");
+
+      plannedEl.cards.querySelectorAll("[data-planned-id]").forEach((button) => {
+        button.addEventListener("click", () => openPlannedDetail(button.dataset.plannedId));
+      });
+    }
+
+    function renderPlannedMatrix() {
+      const names = getPlannedPlayerNames();
+      if (!names.length) {
+        plannedEl.matrix.innerHTML = "";
+        return;
+      }
+
+      const head = `<tr><th class="planned-row-head"></th>${names.map((name) => `<th title="${escapeHtml(name)}">${escapeHtml(plannedInitials(name))}</th>`).join("")}</tr>`;
+      const body = names.map((rowName) => {
+        const cells = names.map((colName) => {
+          if (normalizeName(rowName) === normalizeName(colName)) {
+            return '<td><span class="planned-cell is-self" aria-hidden="true">—</span></td>';
+          }
+          if (!plannedLoaded) {
+            return '<td><span class="planned-cell" aria-hidden="true">·</span></td>';
+          }
+          const state = getPlannedPairState(rowName, colName);
+          const label = `${rowName} vs ${colName}`;
+          if (state.type === "played") {
+            return `<td><span class="planned-cell is-played" title="${escapeHtml(label)}: gespeeld">✓</span></td>`;
+          }
+          if (state.type === "awaiting") {
+            return `<td><span class="planned-cell is-awaiting" title="${escapeHtml(label)}: uitslag wacht op bevestiging">⏳</span></td>`;
+          }
+          if (state.type === "planned" || state.type === "proposed") {
+            const symbol = state.type === "planned" ? "⚔︎" : "?";
+            const tip = `${label}: ${state.type === "planned" ? "gepland" : "voorgesteld"} op ${plannedLongDate(state.planned.date)} om ${state.planned.time}`;
+            return `<td><button type="button" class="planned-cell is-${state.type}" data-planned-id="${escapeHtml(state.planned.id)}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">${symbol}</button></td>`;
+          }
+          return `<td><button type="button" class="planned-cell is-open" data-plan-a="${escapeHtml(rowName)}" data-plan-b="${escapeHtml(colName)}" title="Plan ${escapeHtml(label)}" aria-label="Plan ${escapeHtml(label)}">+</button></td>`;
+        }).join("");
+        return `<tr><th class="planned-row-head" scope="row" title="${escapeHtml(rowName)}">${escapeHtml(rowName)}</th>${cells}</tr>`;
+      }).join("");
+
+      plannedEl.matrix.innerHTML = `<table class="planned-matrix" aria-label="Schema: wie speelt tegen wie"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+
+      plannedEl.matrix.querySelectorAll("[data-plan-a]").forEach((button) => {
+        button.addEventListener("click", () => openPlanModal(button.dataset.planA, button.dataset.planB));
+      });
+      plannedEl.matrix.querySelectorAll("[data-planned-id]").forEach((button) => {
+        button.addEventListener("click", () => openPlannedDetail(button.dataset.plannedId));
+      });
+    }
+
+    /* ---------- Pop-up ---------- */
+
+    function openPlannedModal() {
+      plannedEl.modal.classList.remove("hidden");
+      plannedEl.modal.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closePlannedModal() {
+      if (plannedBusy) return;
+      plannedEl.modal.classList.add("hidden");
+      plannedEl.modal.setAttribute("aria-hidden", "true");
+      plannedEl.modalContent.innerHTML = "";
+      document.body.style.overflow = "";
+    }
+
+    function plannedDefaultTime() {
+      const now = plannedNowNl();
+      const hour = Math.min(23, Number(now.time.slice(0, 2)) + 1);
+      return { hour: String(hour).padStart(2, "0"), minute: "00" };
+    }
+
+    function plannedDateTimeFieldsHtml(date, time) {
+      const today = plannedNowNl().date;
+      const fallback = plannedDefaultTime();
+      const [hour, minute] = time ? time.split(":") : [fallback.hour, fallback.minute];
+      const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+      const minutes = ["00", "15", "30", "45"];
+      if (minutes.indexOf(minute) === -1) minutes.push(minute);
+      minutes.sort();
+      return `
+        <div class="field-group">
+          <label class="label" for="planned-date">Datum</label>
+          <input id="planned-date" type="date" min="${today}" value="${escapeHtml(date || today)}" />
+        </div>
+        <div class="field-group">
+          <label class="label" for="planned-hour">Tijd (Nederlandse tijd)</label>
+          <div class="planned-time-row">
+            <select id="planned-hour" aria-label="Uur">${hours.map((h) => `<option value="${h}" ${h === hour ? "selected" : ""}>${h}</option>`).join("")}</select>
+            <span>:</span>
+            <select id="planned-minute" aria-label="Minuten">${minutes.map((m) => `<option value="${m}" ${m === minute ? "selected" : ""}>${m}</option>`).join("")}</select>
+          </div>
+        </div>`;
+    }
+
+    function plannedWhoFieldHtml(players, label) {
+      return `
+        <div class="field-group">
+          <p class="label">${escapeHtml(label || "Wie ben jij?")}</p>
+          <div class="planned-who" role="group">
+            ${players.map((name) => `<button type="button" class="planned-who-button" data-who="${escapeHtml(name)}" aria-pressed="false">${escapeHtml(name)}</button>`).join("")}
+          </div>
+        </div>`;
+    }
+
+    function plannedPinFieldHtml() {
+      return `
+        <div class="field-group">
+          <label class="label" for="planned-pin">PIN</label>
+          <input id="planned-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="4 cijfers" />
+        </div>`;
+    }
+
+    function bindPlannedWho(container, preset) {
+      let selected = preset || "";
+      const buttons = container.querySelectorAll("[data-who]");
+      const update = () => buttons.forEach((button) => {
+        const active = button.dataset.who === selected;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      buttons.forEach((button) => button.addEventListener("click", () => { selected = button.dataset.who; update(); }));
+      update();
+      return () => selected;
+    }
+
+    function bindPlannedPin(container) {
+      const pin = container.querySelector("#planned-pin");
+      if (pin) {
+        pin.addEventListener("input", () => { pin.value = pin.value.replace(/[^0-9]/g, "").slice(0, 4); });
+      }
+    }
+
+    function readPlannedDateTime(container) {
+      const date = (container.querySelector("#planned-date") || {}).value || "";
+      const hour = (container.querySelector("#planned-hour") || {}).value || "";
+      const minute = (container.querySelector("#planned-minute") || {}).value || "";
+      return { date, time: hour && minute ? `${hour}:${minute}` : "" };
+    }
+
+    function validatePlannedDateTimeInput(value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value.date)) return "Kies een datum.";
+      if (!/^\d{2}:\d{2}$/.test(value.time)) return "Kies een tijd.";
+      const now = plannedNowNl();
+      if (`${value.date}T${value.time}` < `${now.date}T${now.time}`) return "Kies een datum en tijd in de toekomst.";
+      return "";
+    }
+
+    async function postPlannedAction(payload) {
+      const response = await fetch(SHEETS_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        redirect: "follow",
+      });
+      if (!response.ok) throw new Error(`HTTP fout: ${response.status}`);
+      const result = await response.json();
+      if (!result || !result.ok) throw new Error((result && result.error) || "Actie mislukt.");
+      return result;
+    }
+
+    async function runPlannedSubmit(container, submitButton, payloadBuilder) {
+      const message = container.querySelector(".planned-message");
+      const payload = payloadBuilder();
+      if (typeof payload === "string") {
+        message.classList.remove("is-success");
+        message.textContent = payload;
+        return;
+      }
+      plannedBusy = true;
+      const originalText = submitButton.textContent;
+      submitButton.disabled = true;
+      submitButton.textContent = "Bezig...";
+      message.classList.remove("is-success");
+      message.textContent = "";
+      try {
+        const result = await postPlannedAction(payload);
+        message.classList.add("is-success");
+        message.textContent = result.message || "Gelukt.";
+        await fetchPlannedMatches().catch(() => {});
+        renderPlannedMatches();
+        plannedBusy = false;
+        window.setTimeout(closePlannedModal, 1200);
+      } catch (error) {
+        plannedBusy = false;
+        submitButton.disabled = false;
+        submitButton.textContent = originalText;
+        message.textContent = error.message || "Actie mislukt.";
+      }
+    }
+
+    function openPlanModal(playerA, playerB) {
+      plannedEl.modalEyebrow.textContent = "Match plannen";
+      plannedEl.modalTitle.textContent = `${playerA} vs ${playerB}`;
+      plannedEl.modalContent.innerHTML = `
+        <div class="planned-form">
+          ${plannedWhoFieldHtml([playerA, playerB], "Wie ben jij?")}
+          ${plannedDateTimeFieldsHtml("", "")}
+          ${plannedPinFieldHtml()}
+          <p class="planned-message" aria-live="polite"></p>
+          <div class="planned-form-buttons">
+            <button type="button" class="secondary-button" data-planned-cancel>Annuleren</button>
+            <button type="button" class="button" data-planned-submit>Voorstel versturen</button>
+          </div>
+        </div>`;
+      const container = plannedEl.modalContent;
+      const getWho = bindPlannedWho(container, "");
+      bindPlannedPin(container);
+      container.querySelector("[data-planned-cancel]").addEventListener("click", closePlannedModal);
+      const submit = container.querySelector("[data-planned-submit]");
+      submit.addEventListener("click", () => runPlannedSubmit(container, submit, () => {
+        const who = getWho();
+        if (!who) return "Kies wie jij bent.";
+        const dateTime = readPlannedDateTime(container);
+        const dateError = validatePlannedDateTimeInput(dateTime);
+        if (dateError) return dateError;
+        const pin = container.querySelector("#planned-pin").value;
+        if (!/^\d{4}$/.test(pin)) return "Voer je 4-cijferige PIN in.";
+        const opponent = who === playerA ? playerB : playerA;
+        return { action: "planMatch", playerName: who, opponentName: opponent, date: dateTime.date, time: dateTime.time, pin };
+      }));
+      openPlannedModal();
+    }
+
+    function openPlannedDetail(id) {
+      const match = plannedMatches.find((item) => item.id === id);
+      if (!match) return;
+      const expiredMatch = isPlannedExpired(match);
+      const proposed = match.status !== "confirmed";
+
+      let statusText = `Bevestigd door beide spelers.`;
+      if (proposed) statusText = `Voorgesteld door ${match.proposedBy}. Wacht op bevestiging van ${match.awaitingPlayer}.`;
+      if (expiredMatch) statusText += " Dit tijdstip is verstreken en er is nog geen uitslag ingestuurd.";
+
+      const actions = [];
+      if (proposed) {
+        actions.push({ key: "confirm", label: `Bevestigen (${match.awaitingPlayer})` });
+        actions.push({ key: "reject", label: `Afwijzen (${match.awaitingPlayer})`, danger: true });
+        actions.push({ key: "counter", label: "Ander tijdstip voorstellen" });
+      } else {
+        actions.push({ key: "counter", label: "Ander tijdstip voorstellen" });
+      }
+      actions.push({ key: "delete", label: "Verwijderen", danger: true });
+
+      plannedEl.modalEyebrow.textContent = proposed ? "Voorgestelde match" : "Geplande match";
+      plannedEl.modalTitle.textContent = `${match.player1} vs ${match.player2}`;
+      plannedEl.modalContent.innerHTML = `
+        <p class="planned-detail-when">${escapeHtml(plannedLongDate(match.date))} · ${escapeHtml(match.time)}</p>
+        <p class="planned-detail-status">${escapeHtml(statusText)}</p>
+        <div class="planned-actions">
+          ${actions.map((action) => `<button type="button" class="result-action-button ${action.danger ? "is-danger" : ""}" data-planned-action="${action.key}">${escapeHtml(action.label)}</button>`).join("")}
+        </div>
+        <div id="planned-action-slot"></div>`;
+
+      plannedEl.modalContent.querySelectorAll("[data-planned-action]").forEach((button) => {
+        button.addEventListener("click", () => showPlannedActionForm(match, button.dataset.plannedAction));
+      });
+      openPlannedModal();
+    }
+
+    function showPlannedActionForm(match, action) {
+      const slot = document.getElementById("planned-action-slot");
+      if (!slot || plannedBusy) return;
+      const players = [match.player1, match.player2];
+      const proposed = match.status !== "confirmed";
+
+      // Bij een voorstel mag alleen de speler op wie gewacht wordt bevestigen,
+      // afwijzen of een tegenvoorstel doen.
+      const fixedPlayer = (action === "confirm" || action === "reject" || (action === "counter" && proposed))
+        ? match.awaitingPlayer
+        : "";
+
+      const titles = {
+        confirm: `Bevestigen als ${match.awaitingPlayer}`,
+        reject: `Afwijzen als ${match.awaitingPlayer}`,
+        counter: fixedPlayer ? `Ander tijdstip voorstellen als ${fixedPlayer}` : "Ander tijdstip voorstellen",
+        delete: "Match verwijderen",
+      };
+      const buttonLabels = { confirm: "Bevestigen", reject: "Afwijzen", counter: "Voorstel versturen", delete: "Verwijderen" };
+      const danger = action === "reject" || action === "delete";
+
+      slot.innerHTML = `
+        <div class="result-pin-panel planned-form">
+          <p class="result-detail-subtitle" style="margin:0;">${escapeHtml(titles[action])}</p>
+          ${fixedPlayer ? "" : plannedWhoFieldHtml(players, "Wie ben jij?")}
+          ${action === "counter" ? plannedDateTimeFieldsHtml(match.date, match.time) : ""}
+          ${plannedPinFieldHtml()}
+          <p class="planned-message" aria-live="polite"></p>
+          <div class="planned-form-buttons">
+            <button type="button" class="secondary-button" data-planned-cancel>Annuleren</button>
+            <button type="button" class="${danger ? "danger-button" : "button"}" data-planned-submit>${buttonLabels[action]}</button>
+          </div>
+        </div>`;
+
+      const getWho = fixedPlayer ? () => fixedPlayer : bindPlannedWho(slot, "");
+      bindPlannedPin(slot);
+      slot.querySelector("[data-planned-cancel]").addEventListener("click", () => { if (!plannedBusy) slot.innerHTML = ""; });
+      const submit = slot.querySelector("[data-planned-submit]");
+      submit.addEventListener("click", () => runPlannedSubmit(slot, submit, () => {
+        const who = getWho();
+        if (!who) return "Kies wie jij bent.";
+        const pin = slot.querySelector("#planned-pin").value;
+        if (!/^\d{4}$/.test(pin)) return "Voer je 4-cijferige PIN in.";
+        if (action === "delete") return { action: "deletePlannedMatch", id: match.id, playerName: who, pin };
+        if (action === "counter") {
+          const dateTime = readPlannedDateTime(slot);
+          const dateError = validatePlannedDateTimeInput(dateTime);
+          if (dateError) return dateError;
+          return { action: "respondPlannedMatch", response: "counter", id: match.id, playerName: who, pin, date: dateTime.date, time: dateTime.time };
+        }
+        return { action: "respondPlannedMatch", response: action, id: match.id, playerName: who, pin };
+      }));
+      const pinInput = slot.querySelector("#planned-pin");
+      if (pinInput && fixedPlayer && action !== "counter") pinInput.focus();
+    }
+
+    if (plannedEl.section) {
+      plannedEl.refresh.addEventListener("click", loadPlannedMatches);
+      document.getElementById("planned-modal-close").addEventListener("click", closePlannedModal);
+      document.getElementById("planned-modal-backdrop").addEventListener("click", closePlannedModal);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !plannedEl.modal.classList.contains("hidden")) closePlannedModal();
+      });
+      renderPlannedMatrix();
+    }
+
+    /* =========================
+       RESULTAAT UIT STAND ALS AFBEELDING
+       ========================= */
+
+    function renderResultDetailCanvas(match) {
+      const fontFamily = 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      const font = (weight, size) => `${weight} ${size}px ${fontFamily}`;
+      const measure = document.createElement("canvas").getContext("2d");
+
+      const width = 760;
+      const pad = 20;
+      const gap = 14;
+      const colWidth = (width - pad * 2 - gap) / 2;
+      const cardPad = 14;
+      const textWidth = colWidth - cardPad * 2;
+
+      const status = getResultStatusMeta(match.status);
+      const statusColors = {
+        confirmed: { bg: "#ecfdf5", border: "#bbf7d0", text: "#166534" },
+        pending: { bg: "#fff7ed", border: "#fed7aa", text: "#9a3412" },
+        disputed: { bg: "#fef2f2", border: "#fecaca", text: "#991b1b" },
+      };
+      const badges = [
+        { label: status.label, colors: statusColors[status.cls] || statusColors.confirmed },
+        match.matchSize ? { label: String(match.matchSize) } : null,
+        match.resultType ? { label: String(match.resultType) } : null,
+      ].filter(Boolean);
+
+      const players = (match.players || []).slice(0, 2).map((player) => {
+        const units = Array.isArray(player.units) ? player.units : [];
+        measure.font = font(400, 14);
+        const breakdown = wrapCanvasText(measure, `${Number(player.victoryPoints || 0)} VP · ${Number(player.bannersCaptured || 0)} Banners · ${Number(player.enemyGeneralSlain || 0) ? "General Killed" : "No General Killed"} · ${Number(player.bonusObjectives || 0) ? "Bonus Objective Completed" : "No Bonus Objective"}`, textWidth);
+        measure.font = font(800, 15);
+        const subtitle = units.length ? wrapCanvasText(measure, `Vernietiging van army van ${player.opponent || "tegenstander"}`, textWidth) : [];
+        return {
+          name: String(player.name || ""),
+          score: Number(player.totalScore || 0).toLocaleString("nl-NL"),
+          breakdown,
+          confirmed: player.confirmed ? "✓ Bevestigd" : "○ Nog niet bevestigd",
+          subtitle,
+          units: units.map((unit) => ({
+            name: (Number(unit.quantity || 1) > 1 ? `${Number(unit.quantity)} ` : "") + String(unit.name || "Unit"),
+            value: `${Number(unit.destroyedPercent || 0)}%${unit.bannerCaptured ? " · banner" : ""}`,
+          })),
+        };
+      });
+
+      const unitRow = 34;
+      const unitGap = 6;
+      const cardHeights = players.map((p) => {
+        let h = cardPad + 20 + 6 + 34 + 6 + p.breakdown.length * 20 + 8 + 18;
+        if (p.units.length) h += 16 + p.subtitle.length * 20 + 8 + p.units.length * (unitRow + unitGap) - unitGap;
+        return h + cardPad;
+      });
+      const cardHeight = Math.max(...cardHeights, 120);
+
+      measure.font = font(800, 21);
+      const titleLines = wrapCanvasText(measure, String(match.text || "Resultaat"), width - pad * 2);
+
+      measure.font = font(800, 13);
+      const badgeHeight = 32;
+      const badgeRows = [[]];
+      let rowWidth = 0;
+      badges.forEach((badge) => {
+        const w = measure.measureText(badge.label).width + 28;
+        if (rowWidth > 0 && rowWidth + 8 + w > width - pad * 2) { badgeRows.push([]); rowWidth = 0; }
+        badgeRows[badgeRows.length - 1].push({ ...badge, w });
+        rowWidth += (rowWidth > 0 ? 8 : 0) + w;
+      });
+
+      const eyebrowY = pad;
+      const titleY = eyebrowY + 22;
+      const badgesY = titleY + titleLines.length * 28 + 10;
+      const cardsY = badgesY + badgeRows.length * (badgeHeight + 8) - 8 + 16;
+      const height = cardsY + cardHeight + pad;
+
+      const scale = 2;
+      const canvas = document.createElement("canvas");
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+      ctx.textBaseline = "top";
+
+      drawRoundedRect(ctx, 0.5, 0.5, width - 1, height - 1, 20);
+      ctx.fillStyle = "#f8fbff";
+      ctx.fill();
+      ctx.strokeStyle = "#dbeafe";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = "#1e3a8a";
+      ctx.font = font(800, 13);
+      ctx.fillText("WEDSTRIJDRESULTAAT", pad, eyebrowY);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = font(800, 21);
+      titleLines.forEach((line, i) => ctx.fillText(line, pad, titleY + i * 28));
+
+      ctx.font = font(800, 13);
+      badgeRows.forEach((row, r) => {
+        let x = pad;
+        const y = badgesY + r * (badgeHeight + 8);
+        row.forEach((badge) => {
+          const colors = badge.colors || { bg: "#ffffff", border: "#bfdbfe", text: "#1d4ed8" };
+          drawRoundedRect(ctx, x, y, badge.w, badgeHeight, badgeHeight / 2);
+          ctx.fillStyle = colors.bg;
+          ctx.fill();
+          ctx.strokeStyle = colors.border;
+          ctx.stroke();
+          ctx.fillStyle = colors.text;
+          ctx.fillText(badge.label, x + 14, y + 9);
+          x += badge.w + 8;
+        });
+      });
+
+      const fitText = (text, maxWidth) => {
+        if (ctx.measureText(text).width <= maxWidth) return text;
+        let t = text;
+        while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
+        return `${t}…`;
+      };
+
+      players.forEach((p, i) => {
+        const x = pad + i * (colWidth + gap);
+        let y = cardsY;
+        drawRoundedRect(ctx, x, y, colWidth, cardHeight, 16);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.stroke();
+
+        const tx = x + cardPad;
+        y += cardPad;
+        ctx.fillStyle = "#0f172a";
+        ctx.font = font(900, 17);
+        ctx.fillText(fitText(p.name, textWidth), tx, y);
+        y += 26;
+        ctx.font = font(900, 30);
+        ctx.fillText(p.score, tx, y);
+        y += 40;
+        ctx.font = font(400, 14);
+        ctx.fillStyle = "#475569";
+        p.breakdown.forEach((line) => { ctx.fillText(line, tx, y); y += 20; });
+        y += 8;
+        ctx.font = font(800, 13);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(p.confirmed, tx, y);
+        y += 18;
+
+        if (p.units.length) {
+          y += 16;
+          ctx.font = font(800, 15);
+          p.subtitle.forEach((line) => { ctx.fillText(line, tx, y); y += 20; });
+          y += 8;
+          p.units.forEach((unit) => {
+            drawRoundedRect(ctx, tx, y, textWidth, unitRow, 10);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fill();
+            ctx.font = font(800, 13);
+            const valueWidth = ctx.measureText(unit.value).width;
+            ctx.fillStyle = "#0f172a";
+            ctx.fillText(unit.value, tx + textWidth - 10 - valueWidth, y + 10);
+            ctx.font = font(400, 13);
+            ctx.fillStyle = "#1e293b";
+            ctx.fillText(fitText(unit.name, textWidth - 30 - valueWidth), tx + 10, y + 10);
+            y += unitRow + unitGap;
+          });
+        }
+      });
+
+      return canvas;
+    }
+
+    async function downloadResultDetailAsPng() {
+      const match = resultsByMatchKey[activeResultMatchKey];
+      if (!match) return;
+      try {
+        const canvas = renderResultDetailCanvas(match);
+        const blob = dataUrlToBlob(canvas.toDataURL("image/png"));
+        const names = (match.players || []).map((player) => player.name).join("-vs-");
+        const safeName = String(names).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "resultaat";
+        await deliverPngBlob(blob, `warhammer-resultaat-${safeName}.png`);
+      } catch (error) {
+        console.error("Resultaat exporteren mislukt:", error);
+        alert("Het resultaat kon niet als afbeelding worden opgeslagen. Probeer het opnieuw.");
+      }
+    }
+
+    const resultDetailDownloadButton = document.getElementById("result-detail-download");
+    if (resultDetailDownloadButton) {
+      resultDetailDownloadButton.addEventListener("click", downloadResultDetailAsPng);
+    }
 
     const downloadConfirmModal = document.getElementById("download-confirm-modal");
     const downloadConfirmYes = document.getElementById("download-confirm-yes");
