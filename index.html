@@ -1879,6 +1879,20 @@
       .planned-matrix th.planned-row-head { width: 58px; }
       .planned-cell { height: 30px; border-radius: 6px; }
     }
+
+    /* ===== Army list import ===== */
+    .army-import-modal .vp-modal-dialog { max-width: 720px; }
+    .army-import-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .army-import-fields .field-group { margin-bottom: 0; }
+    .army-import-table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 14px; background: #ffffff; }
+    .army-import-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    .army-import-table th, .army-import-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    .army-import-table th { background: #f8fafc; font-weight: 800; white-space: nowrap; }
+    .army-import-table tr:last-child td { border-bottom: 0; }
+    .army-import-table td:nth-child(3), .army-import-table th:nth-child(3) { text-align: right; white-space: nowrap; }
+    .army-import-table td span { display: block; margin-top: 2px; font-size: 0.8rem; color: #64748b; }
+    .army-import-table .small-select { min-width: 118px; height: 36px; padding: 0 26px 0 10px; background-position: calc(100% - 14px) calc(50% - 3px), calc(100% - 8px) calc(50% - 3px); }
+    .army-import-total { margin: 12px 0 0; font-weight: 800; color: #0f172a; }
 </style>
 </head>
 <body>
@@ -1890,7 +1904,7 @@
 
 
     <div class="top-nav" aria-label="Navigatie">
-      <button type="button" class="nav-button active" id="nav-army-lists">Army Lists</button>
+      <button type="button" class="nav-button active" id="nav-army-lists">Armies &amp; Matches</button>
       <button type="button" class="nav-button" id="nav-formulier">Formulier</button>
       <button type="button" class="nav-button" id="nav-stand" aria-disabled="false">Stand</button>
     </div>
@@ -1973,9 +1987,9 @@
                     <div class="error" id="error-army-upload-player"></div>
                   </div>
 <div class="field-group">
-                    <label for="army-upload-file" class="label">Old World Builder JSON</label>
-                    <input id="army-upload-file" type="file" accept=".json,application/json" />
-                    <p class="field-help-text">Upload hier je geëxporteerde .json uit Old World Builder. Als je opnieuw uploadt voor dezelfde speler, wordt de vorige lijst overschreven.</p>
+                    <label for="army-upload-file" class="label">Army list-bestand</label>
+                    <input id="army-upload-file" type="file" accept=".json,.pdf,.txt,.html,.htm,.rosz,.ros,application/json,application/pdf,text/plain,text/html" />
+                    <p class="field-help-text">.json, .txt, .pdf, .html of .rosz uit Old World Builder, Ingude of New Recruit. Opnieuw uploaden vervangt je vorige lijst.</p>
                     <div class="error" id="error-army-upload-file"></div>
                   </div>
 
@@ -2472,6 +2486,22 @@
       </div>
     </div>
     <div id="planned-modal-content"></div>
+  </div>
+</div>
+
+<div class="vp-modal army-import-modal hidden" id="army-import-modal" aria-hidden="true">
+  <div class="vp-modal-backdrop" id="army-import-backdrop"></div>
+  <div class="vp-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="army-import-title">
+    <div class="vp-modal-header">
+      <div>
+        <p class="vp-modal-eyebrow">Army list uploaden</p>
+        <h3 class="vp-modal-title" id="army-import-title">Controleer je lijst</h3>
+      </div>
+      <div class="vp-modal-header-right">
+        <button type="button" class="vp-modal-close" id="army-import-close" aria-label="Sluit venster">×</button>
+      </div>
+    </div>
+    <div id="army-import-content"></div>
   </div>
 </div>
 
@@ -3982,14 +4012,34 @@ function closeArmyListSummary() {
       }
 
       if (!file) {
-        setError("army-upload-file", "Kies een .json bestand.");
+        setError("army-upload-file", "Kies een bestand.");
         hasError = true;
       }
 
       if (hasError) return;
 
-      pendingArmyUpload = { playerName, file };
-      openArmyUploadPinModal(playerName);
+      if (isJsonArmyFile(file)) {
+        pendingArmyUpload = { playerName, file };
+        openArmyUploadPinModal(playerName);
+        return;
+      }
+
+      const submitButton = document.getElementById("army-upload-submit");
+      const originalLabel = submitButton ? submitButton.textContent : "";
+      if (submitButton) { submitButton.disabled = true; submitButton.textContent = "Bestand lezen..."; }
+      try {
+        const data = await parseArmyFile(file);
+        if (!data || !data.units.length) {
+          setError("army-upload-file", `Dit bestand kon niet als army list worden gelezen. Kies een ander bestand (${IMPORT_ACCEPTED_TEXT}).`);
+          return;
+        }
+        openArmyImportModal(playerName, file, data);
+      } catch (error) {
+        console.error("Fout bij lezen army list:", error);
+        setError("army-upload-file", `${error && error.message && /browser|PDF-lezer|compressie/.test(error.message) ? error.message + " " : ""}Dit bestand kon niet worden gelezen. Kies een ander bestand (${IMPORT_ACCEPTED_TEXT}).`);
+      } finally {
+        if (submitButton) { submitButton.disabled = false; submitButton.textContent = originalLabel; }
+      }
     }
 
     function openArmyUploadPinModal(playerName) {
@@ -4023,6 +4073,7 @@ function closeArmyListSummary() {
 
       const playerName = pendingArmyUpload.playerName;
       const file = pendingArmyUpload.file;
+      const preparedJson = pendingArmyUpload.rawJson || null;
       const pin = String(el.armyUploadPinPopup.value || "").trim();
 
       el.armyUploadPinError.textContent = "";
@@ -4036,8 +4087,7 @@ function closeArmyListSummary() {
       el.armyUploadPinConfirm.textContent = "Uploaden...";
 
       try {
-        const rawText = await file.text();
-        const rawJson = JSON.parse(rawText);
+        const rawJson = preparedJson || JSON.parse(await file.text());
 
         const response = await fetch(SHEETS_WEBHOOK_URL, {
           method: "POST",
@@ -4870,6 +4920,774 @@ document.addEventListener("keydown", (event) => {
     closeResultDetails();
   }
 });
+
+    /* =========================
+       ARMY LIST IMPORT (PDF / TXT / HTML / ROSZ)
+       Zet exports van Old World Builder, Ingude en New Recruit om naar
+       dezelfde vorm als een Old World Builder-JSON. Alleen standaard-
+       uitrusting wordt zichtbaar opgeslagen; magic items en andere
+       geheime keuzes blijven weg, net als bij een JSON-upload.
+       ========================= */
+
+    const IMPORT_CATEGORIES = ["characters", "core", "special", "rare", "mercenaries", "allies"];
+    const IMPORT_CATEGORY_LABELS = { characters: "Characters", core: "Core", special: "Special", rare: "Rare", mercenaries: "Mercenaries", allies: "Allies" };
+    const IMPORT_ACCEPTED_TEXT = ".json, .pdf, .txt, .html of .rosz";
+    const PDFJS_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+    const PDFJS_WORKER_URL = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    // Zichtbare standaarduitrusting. Alles wat hier niet onder valt (zoals
+    // magic items, magic banners en vampiric powers) wordt niet getoond.
+    const IMPORT_VISIBLE_EQUIPMENT = [
+      /^(additional )?hand weapons?$/, /^great weapons?$/, /^(cavalry )?spears?$/, /^lances?$/, /^halberds?$/,
+      /^flails?$/, /^morning stars?$/, /^(throwing (weapons?|axes|spears|knives|stars))$/, /^javelins?$/,
+      /^(long|short)?bows?$/, /^warbows?$/, /^crossbows?$/, /^repeater crossbows?$/, /^handguns?$/, /^(brace of )?pistols?$/,
+      /^slings?$/, /^blunderbuss(es)?$/, /^wicked claws$/, /^claws( and fangs)?$/, /^spectral scythe$/, /^two hand weapons$/,
+      /^(light|heavy|full plate|plate|chain) armou?r$/, /^shields?$/, /^barding$/, /^calloused hide$/, /^scaly skin$/,
+      /^(wizard )?level \d( wizard)?$/, /^wizard level \d$/,
+    ];
+    const IMPORT_COMMAND_PATTERNS = [/battle standard bearer/, /standard bearer/, /musician/, /^general$/];
+
+    function importClean(value) {
+      return String(value || "")
+        .replace(/\[[^\]]*\]/g, " ")
+        .replace(/\([^)]*\)/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function importKey(value) {
+      return importClean(value).toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ").trim();
+    }
+
+    function importIsVisibleEquipment(value) {
+      const key = importKey(value);
+      return IMPORT_VISIBLE_EQUIPMENT.some((re) => re.test(key));
+    }
+
+    function importCommandName(value) {
+      const key = importKey(value);
+      if (/battle standard bearer/.test(key)) return "Battle Standard Bearer";
+      if (/standard bearer/.test(key)) return "Standard Bearer";
+      if (/musician/.test(key)) return "Musician";
+      if (key === "general") return "General";
+      return "";
+    }
+
+    function importNormalizeCategory(value) {
+      const key = String(value || "").toLowerCase().trim();
+      if (/^character|^lord|^hero/.test(key)) return "characters";
+      if (/^core/.test(key)) return "core";
+      if (/^special/.test(key)) return "special";
+      if (/^rare/.test(key)) return "rare";
+      if (/^merc/.test(key)) return "mercenaries";
+      if (/^all/.test(key)) return "allies";
+      return "";
+    }
+
+    function importGuessCategory(unit) {
+      if (unit.count > 1) return "core";
+      const opts = unit.rawOptions.map(importKey).join(" | ");
+      if (/general|wizard|level \d|battle standard bearer|on foot/.test(opts)) return "characters";
+      const name = importKey(unit.name);
+      if (/\b(general|lord|king|queen|prince|princess|captain|engineer|necromancer|vampire|wight|wizard|mage|sorcer\w*|shaman|runesmith|runelord|thane|priest|lector|warboss|bigboss|chieftain|seer|tyrant|butcher|slaughtermaster|bruiser|hero|herald|banshee|cairn wraith|paladin|damsel|prophetess|hag|noble|spellweaver|spellsinger|loremaster|liche|necrotect|castellan|daemonsmith|beastlord|wargor|doombull|oldblood|scar-veteran|slann|assassin|witch hunter|arch lector|baron|duke)\b/.test(name)) return "characters";
+      return "special";
+    }
+
+    function importSplitCount(text) {
+      const match = String(text || "").trim().match(/^(\d+)\s*x?\s+(.+)$/i);
+      if (match && Number(match[1]) > 0) return { count: Number(match[1]), name: match[2].trim() };
+      return { count: 1, name: String(text || "").trim() };
+    }
+
+    function importMakeUnit(fields) {
+      const unit = {
+        name: importClean(fields.name) || "Unit",
+        count: Math.max(1, Number(fields.count || 1)),
+        points: Math.max(0, Math.round(Number(fields.points || 0))),
+        category: fields.category || "",
+        rawOptions: Array.isArray(fields.options) ? fields.options : [],
+        mounts: Array.isArray(fields.mounts) ? fields.mounts.map(importClean).filter(Boolean) : [],
+        commandExtra: Array.isArray(fields.command) ? fields.command : [],
+      };
+      const equipment = [];
+      const command = [];
+      unit.rawOptions.concat(unit.commandExtra).forEach((option) => {
+        // "Battle Standard Bearer [War Banner]" -> alleen de rol, niet de banner.
+        const commandName = importCommandName(option);
+        if (commandName) {
+          if (command.indexOf(commandName) === -1) command.push(commandName);
+          return;
+        }
+        let clean = importClean(option);
+        // "Wizard [Level 3 Wizard]" (Old World Builder) -> "Wizard Level 3"
+        const level = String(option).match(/level\s*(\d)/i);
+        if (/^wizard$/i.test(clean) && level) clean = `Wizard Level ${level[1]}`;
+        if (clean && importIsVisibleEquipment(clean) && equipment.indexOf(clean) === -1) equipment.push(clean);
+      });
+      unit.equipment = equipment;
+      unit.command = command;
+      if (!unit.category) unit.category = importGuessCategory(unit);
+      unit.categoryGuessed = !fields.category;
+      return unit;
+    }
+
+    function importResult(fields) {
+      const units = fields.units || [];
+      return {
+        source: fields.source,
+        listName: String(fields.listName || "").trim() || "Geïmporteerde lijst",
+        army: String(fields.army || "").trim(),
+        maxPoints: Number(fields.maxPoints || 0) || 0,
+        statedTotal: Number(fields.statedTotal || 0) || 0,
+        units,
+      };
+    }
+
+    /* ---------- Old World Builder: tekst ---------- */
+    function parseOwbText(text) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const header = lines[0] && lines[0].match(/^(.*?)\s*\[(\d+)\s*pts\]\s*$/i);
+      if (!header) return null;
+      const meta = lines[1] || "";
+      const metaParts = meta.split(",").map((p) => p.trim());
+      const army = /old world/i.test(metaParts[0] || "") ? (metaParts[1] || "") : "";
+      const units = [];
+      lines.slice(2).forEach((line) => {
+        if (/^---|^created with|^\[?https?:/i.test(line)) return;
+        const match = line.match(/^(.*)\s+-\s+(\d+)\s*$/);
+        if (!match) return;
+        const parts = importSplitTopLevel(match[1]);
+        const head = importSplitCount(parts.shift());
+        units.push(importMakeUnit({ name: head.name, count: head.count, points: match[2], options: parts }));
+      });
+      if (!units.length) return null;
+      return importResult({ source: "Old World Builder (tekst)", listName: header[1], army, maxPoints: header[2], statedTotal: 0, units });
+    }
+
+    // Splitst op komma's, maar niet binnen [ ] of ( ).
+    function importSplitTopLevel(text) {
+      const parts = [];
+      let depth = 0;
+      let current = "";
+      for (const ch of String(text || "")) {
+        if (ch === "[" || ch === "(") depth++;
+        if (ch === "]" || ch === ")") depth = Math.max(0, depth - 1);
+        if (ch === "," && depth === 0) { parts.push(current.trim()); current = ""; continue; }
+        current += ch;
+      }
+      if (current.trim()) parts.push(current.trim());
+      return parts;
+    }
+
+    /* ---------- Ingude: tekst ---------- */
+    function parseIngudeText(text) {
+      if (!/\+\+\s*[^+]+\[\s*\d+\s*pts\s*\]\s*\+\+/i.test(text)) return null;
+      const lines = text.split(/\r?\n/).map((l) => l.trim());
+      let listName = "";
+      let army = "";
+      let maxPoints = 0;
+      const headerIndex = lines.findIndex((l) => /\[\s*\d+\s*pts\s*\]\s*$/i.test(l) && !/^\+\+/.test(l));
+      if (headerIndex !== -1) {
+        const m = lines[headerIndex].match(/^(.*?)\s*\[\s*(\d+)\s*pts\s*\]\s*$/i);
+        listName = m[1];
+        maxPoints = Number(m[2]);
+        const armyLine = String(lines[headerIndex + 1] || "");
+        army = /^warhammer:? the old world\s*,/i.test(armyLine)
+          ? (armyLine.split(",")[1] || "").trim()
+          : armyLine.split("·")[0].trim();
+      }
+      const units = [];
+      let category = "";
+      let current = null;
+      lines.forEach((line) => {
+        const cat = line.match(/^\+\+\s*(.+?)\s*\[\s*\d+\s*pts\s*\]\s*\+\+$/i);
+        if (cat) { category = importNormalizeCategory(cat[1]); current = null; return; }
+        if (!category) return;
+        const unit = line.match(/^(.+?)\s*\[\s*(\d+)\s*pts\s*\]$/i);
+        if (unit) {
+          const head = importSplitCount(unit[1]);
+          current = { name: head.name, count: head.count, points: unit[2], category, options: [] };
+          units.push(current);
+          return;
+        }
+        if (current && /^-\s+/.test(line)) current.options.push(line.replace(/^-\s+/, ""));
+      });
+      if (!units.length) return null;
+      const source = /old world builder/i.test(text) ? "Old World Builder (tekst)" : "Ingude (tekst)";
+      return importResult({ source, listName, army, maxPoints, units: units.map(importMakeUnit) });
+    }
+
+    /* ---------- Leger herkennen aan de units ---------- */
+    const IMPORT_ARMIES = [
+      { slug: "beastmen-brayherds", label: "Beastmen Brayherds", keys: ["beastlord", "doombull", "wargor", "bray-shaman", "bray shaman", "gorebull", "bestigor", "ungor", "centigor", "minotaur", "razorgor", "cygor", "ghorgon", "jabberslythe", "tuskgor", "gor herd", "gors"] },
+      { slug: "chaos-dwarfs", label: "Chaos Dwarfs", keys: ["chaos dwarf", "infernal guard", "sorcerer-prophet", "sorcerer prophet", "daemonsmith", "castellan", "bull centaur", "hobgoblin", "dreadquake", "deathshrieker", "magma cannon", "iron daemon", "k'daai", "kdaai", "lammasu", "great taurus", "taurus"] },
+      { slug: "daemons-of-chaos", label: "Daemons of Chaos", keys: ["bloodletter", "plaguebearer", "daemonette", "pink horror", "blue horror", "flesh hound", "nurgling", "flamers of tzeentch", "screamers", "seekers of slaanesh", "bloodcrusher", "plague drone", "fiends of slaanesh", "beasts of nurgle", "bloodthirster", "great unclean one", "keeper of secrets", "lord of change", "herald of", "soul grinder", "skull cannon", "burning chariot", "furies"] },
+      { slug: "dark-elves", label: "Dark Elves", keys: ["dark elf", "dreadlord", "sorceress", "death hag", "hag queen", "dark riders", "cold one knight", "cold one chariot", "corsair", "witch elves", "executioners", "black guard", "har ganeth", "shades", "war hydra", "kharibdyss", "reaper bolt thrower", "scourgerunner", "cauldron of blood", "dreadspears", "bleakswords", "darkshards", "naggaroth"] },
+      { slug: "dwarfen-mountain-holds", label: "Dwarfen Mountain Holds", keys: ["dwarf", "dwarfs", "thane", "runesmith", "runelord", "longbeard", "ironbreaker", "hammerer", "quarreller", "thunderer", "miners", "slayer", "gyrocopter", "gyrobomber", "organ gun", "flame cannon", "grudge thrower", "irondrake", "anvil of doom", "dwarf king"] },
+      { slug: "empire-of-man", label: "Empire of Man", keys: ["empire", "state troops", "nuln", "halberdier", "handgunner", "greatswords", "knightly order", "inner circle", "pistolier", "outriders", "great cannon", "helblaster", "helstorm", "steam tank", "war wagon", "arch lector", "flagellant", "free company", "demigryph", "luminark", "hurricanum", "war altar", "witch hunter", "road wardens", "imperial"] },
+      { slug: "grand-cathay", label: "Grand Cathay", keys: ["cathay", "cathayan", "jade warrior", "jade lancer", "celestial dragon guard", "sky lantern", "fire rain rocket", "great bastion", "terracotta sentinel", "longma", "shugengan", "strategist", "iron hail gun", "crane gunner", "war compass", "wu xing", "astromancer", "dragon-blooded", "dragon blooded"] },
+      { slug: "high-elf-realms", label: "High Elf Realms", keys: ["high elf", "lothern", "sea guard", "silver helm", "ellyrian reaver", "white lions", "swordmasters", "phoenix guard", "dragon princes", "shadow warriors", "tiranoc", "lion chariot", "eagle claw", "flamespyre", "frostheart", "sisters of avelorn", "loremaster", "chracian", "ulthuan"] },
+      { slug: "kingdom-of-bretonnia", label: "Kingdom of Bretonnia", keys: ["bretonnia", "knights of the realm", "knights errant", "questing knights", "grail knights", "pegasus knights", "men-at-arms", "men at arms", "peasant bowmen", "battle pilgrims", "grail pilgrim", "paladin", "damsel", "prophetess", "field trebuchet", "mounted yeomen", "squires", "hippogryph", "royal pegasus"] },
+      { slug: "lizardmen", label: "Lizardmen", keys: ["saurus", "skink", "slann", "kroxigor", "temple guard", "cold one riders", "stegadon", "bastiladon", "terradon", "ripperdactyl", "salamander", "razordon", "chameleon", "troglodon", "carnosaur", "scar-veteran", "scar veteran", "oldblood"] },
+      { slug: "ogre-kingdoms", label: "Ogre Kingdoms", keys: ["ogre", "tyrant", "butcher", "slaughtermaster", "firebelly", "bruiser", "gnoblar", "ironguts", "leadbelcher", "maneater", "mournfang", "yhetee", "gorger", "sabretusk", "stonehorn", "thundertusk", "ironblaster", "scraplauncher"] },
+      { slug: "orc-and-goblin-tribes", label: "Orc & Goblin Tribes", keys: ["orc", "goblin", "boyz", "snotling", "squig", "troll", "wolf rider", "boar", "doom diver", "rock lobber", "spear chukka", "mangler", "fanatic", "arachnarok", "warboss", "bigboss", "shaman"] },
+      { slug: "renegade-crowns", label: "Renegade Crowns", keys: ["renegade", "mercenary", "paymaster", "duellist", "pirate", "halfling", "norscan", "bandit", "tilean", "estalian", "border prince", "condottieri", "brigand"] },
+      { slug: "skaven", label: "Skaven", keys: ["skaven", "clanrat", "stormvermin", "plague monk", "gutter runner", "night runner", "rat ogre", "grey seer", "warlock engineer", "warp lightning", "doomwheel", "plagueclaw", "warpfire", "poisoned wind", "ratling", "jezzail", "hell pit", "screaming bell", "plague furnace", "giant rats", "rat swarm", "plague priest", "packmaster"] },
+      { slug: "tomb-kings-of-khemri", label: "Tomb Kings of Khemri", keys: ["tomb king", "tomb prince", "liche", "necrotect", "tomb guard", "ushabti", "necropolis knight", "tomb scorpion", "sepulchral stalker", "bone giant", "screaming skull", "casket of souls", "warsphinx", "necrosphinx", "carrion", "nehekhara", "skeleton chariot", "tomb swarm", "royal herald", "khemri"] },
+      { slug: "vampire-counts", label: "Vampire Counts", keys: ["vampire", "necromancer", "wight", "grave guard", "skeleton warrior", "zombie", "crypt ghoul", "crypt horror", "fell bat", "dire wolves", "vargheist", "varghulf", "hexwraith", "black knight", "corpse cart", "black coach", "cairn wraith", "tomb banshee", "spirit host", "blood knight", "mortis engine", "terrorgheist", "strigoi", "banshee"] },
+      { slug: "warriors-of-chaos", label: "Warriors of Chaos", keys: ["chaos warrior", "chaos knight", "chosen", "marauder", "forsaken", "chaos chariot", "gorebeast", "dragon ogre", "chaos spawn", "exalted champion", "chaos lord", "sorcerer lord", "chaos sorcerer", "aspiring champion", "warshrine", "chaos troll", "chaos ogre", "skullcrusher", "hellcannon"] },
+      { slug: "wood-elf-realms", label: "Wood Elf Realms", keys: ["wood elf", "glade guard", "glade rider", "glade lord", "glade captain", "dryad", "treekin", "treeman", "wardancer", "wild rider", "wildwood ranger", "eternal guard", "deepwood scout", "waywatcher", "warhawk rider", "sisters of the thorn", "spellweaver", "spellsinger", "waystalker", "branchwraith", "great stag", "forest dragon", "athel loren"] },
+    ];
+
+    function importArmyBySlugOrName(value) {
+      const key = importSlug(value);
+      if (!key) return null;
+      return IMPORT_ARMIES.find((a) => a.slug === key || importSlug(a.label) === key)
+        || IMPORT_ARMIES.find((a) => key.indexOf(a.slug) !== -1 || a.slug.indexOf(key) !== -1)
+        || IMPORT_ARMIES.find((a) => importSlug(a.label).split("-").filter((w) => w.length > 3).every((w) => key.indexOf(w) !== -1))
+        || null;
+    }
+
+    // Elke unit stemt op de legers waarvan een kenmerkende naam in de unitnaam
+    // voorkomt. Langere (specifiekere) namen tellen zwaarder.
+    function importDetectArmy(units) {
+      const scores = {};
+      units.forEach((unit) => {
+        const name = ` ${String(unit.name || "").toLowerCase().replace(/[{}()]/g, " ")} `;
+        IMPORT_ARMIES.forEach((army) => {
+          let best = 0;
+          army.keys.forEach((k) => {
+            const re = new RegExp(`(^|[^a-z])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+            if (re.test(name)) best = Math.max(best, k.length);
+          });
+          if (best) scores[army.slug] = (scores[army.slug] || 0) + 1 + best / 20;
+        });
+      });
+      const ranked = Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
+      if (!ranked.length) return null;
+      if (ranked.length > 1 && scores[ranked[1]] >= scores[ranked[0]] * 0.8) return null;
+      return IMPORT_ARMIES.find((a) => a.slug === ranked[0]) || null;
+    }
+
+    function importResolveArmy(data) {
+      const fromFile = importArmyBySlugOrName(data.army);
+      if (fromFile) return { army: fromFile, how: "file" };
+      const detected = importDetectArmy(data.units);
+      if (detected) return { army: detected, how: "units" };
+      return { army: null, how: "" };
+    }
+
+    /* ---------- New Recruit: NR-tekst (uitgebreid) ---------- */
+    function parseNewRecruitFullText(text) {
+      if (!/^##\s+.+\[\s*\d+\s*pts\s*\]/m.test(text)) return null;
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let listName = "";
+      let army = "";
+      let statedTotal = 0;
+      const header = lines[0].match(/^(.*?)\s*-?\s*\[\s*(\d+)\s*pts\s*\]$/i);
+      if (header && !/^#/.test(lines[0])) {
+        const parts = header[1].replace(/\s*-\s*$/, "").split(" - ").map((p) => p.trim()).filter(Boolean);
+        army = parts[0] || "";
+        listName = parts.length > 1 ? parts[parts.length - 1] : "";
+        statedTotal = Number(header[2]);
+      }
+      const units = [];
+      let category = "";
+      let current = null;
+      lines.forEach((line) => {
+        if (/^#\s/.test(line)) return;
+        const cat = line.match(/^##\s+(.+?)\s*\[\s*\d+\s*pts\s*\]/i);
+        if (cat) { category = importNormalizeCategory(cat[1]); current = null; return; }
+        if (!category || /^created with/i.test(line)) return;
+        const bullet = line.match(/^[•*\-]\s*(\d+)\s*x\s+(.+?)\s*\[\s*\d+\s*pts\s*\]\s*:?\s*(.*)$/i);
+        if (bullet && current) {
+          current.modelCount += Number(bullet[1]);
+          importSplitTopLevel(bullet[3]).forEach((o) => current.options.push(o));
+          return;
+        }
+        const unit = line.match(/^(.+?)\s*\[\s*(\d+)\s*pts\s*\]\s*:?\s*(.*)$/i);
+        if (unit) {
+          const head = importSplitCount(unit[1]);
+          current = { name: head.name, count: head.count, modelCount: 0, points: unit[2], category, options: importSplitTopLevel(unit[3]) };
+          units.push(current);
+        }
+      });
+      if (!units.length) return null;
+      return importResult({
+        source: "New Recruit (NR-tekst)",
+        listName, army, maxPoints: 0, statedTotal,
+        units: units.map((u) => importMakeUnit({ ...u, count: u.modelCount || u.count })),
+      });
+    }
+
+    /* ---------- New Recruit: tekst (TOW-formaat) ---------- */
+    function parseNewRecruitText(text) {
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const units = [];
+      lines.forEach((line) => {
+        const match = line.match(/^(\d+)\s+-\s+(.+)$/);
+        if (!match) return;
+        const parts = importSplitTopLevel(match[2]);
+        const head = importSplitCount(parts.shift());
+        units.push(importMakeUnit({ name: head.name, count: head.count, points: match[1], options: parts }));
+      });
+      if (!units.length) return null;
+      return importResult({ source: "New Recruit (TOW-tekst)", listName: "", army: "", maxPoints: 0, units });
+    }
+
+    /* ---------- New Recruit: HTML ---------- */
+    function parseNewRecruitHtml(html) {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const rows = Array.from(doc.querySelectorAll("table.section.table tbody tr"));
+      const cards = Array.from(doc.querySelectorAll(".section.cards .card-wrapper"));
+      if (!rows.length && !cards.length) return null;
+
+      const listName = (doc.querySelector(".roster-header .name") || {}).textContent || "";
+      const catalogue = ((doc.querySelector(".force-catalogue .name") || {}).textContent || "").replace(/[()]/g, "").trim();
+      const army = catalogue.split(" - ")[0].trim();
+
+      const tableInfo = rows.map((row) => {
+        const cells = row.querySelectorAll("td");
+        const countText = (row.querySelector(".model-count") || {}).textContent || "";
+        return {
+          name: ((row.querySelector(".name") || {}).textContent || "").trim(),
+          count: Number((countText.match(/\d+/) || ["1"])[0]),
+          category: importNormalizeCategory(cells[1] ? cells[1].textContent : ""),
+          points: Number(((cells[2] ? cells[2].textContent : "").match(/\d+/) || ["0"])[0]),
+        };
+      });
+
+      const units = [];
+      if (cards.length) {
+        cards.forEach((card, index) => {
+          const name = ((card.querySelector(".card-header .name") || {}).textContent || "").trim();
+          const points = Number((((card.querySelector(".card-header .cost") || {}).textContent || "").match(/\d+/) || ["0"])[0]);
+          const options = [];
+          let count = 0;
+          card.querySelectorAll("tr.model.profile").forEach((modelRow) => {
+            count += Number((((modelRow.querySelector(".count") || {}).textContent || "").match(/\d+/) || ["0"])[0]);
+            importSplitTopLevel((modelRow.querySelector(".options") || {}).textContent || "").forEach((o) => options.push(o));
+          });
+          const info = tableInfo[index] && importKey(tableInfo[index].name) === importKey(name) ? tableInfo[index] : tableInfo.find((t) => importKey(t.name) === importKey(name));
+          units.push(importMakeUnit({
+            name,
+            count: (info && info.count) || count || 1,
+            points: points || (info && info.points) || 0,
+            category: info ? info.category : "",
+            options,
+          }));
+        });
+      } else {
+        tableInfo.forEach((info) => units.push(importMakeUnit({ ...info, options: [] })));
+      }
+      if (!units.length) return null;
+      const statedTotal = Number((((doc.querySelector(".roster-header .costs") || {}).textContent || "").match(/\d+/) || ["0"])[0]);
+      return importResult({ source: "New Recruit (HTML)", listName, army, maxPoints: 0, statedTotal, units });
+    }
+
+    /* ---------- New Recruit / BattleScribe: .ros(z) ---------- */
+    function parseRosterXml(xmlText) {
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const roster = doc.getElementsByTagName("roster")[0];
+      if (!roster || doc.getElementsByTagName("parsererror").length) return null;
+
+      const children = (node, tag) => Array.from(node.children).filter((c) => c.localName === tag);
+      const child = (node, tag) => children(node, tag)[0] || null;
+      const sumPoints = (node) => Array.from(node.getElementsByTagName("cost"))
+        .filter((c) => c.getAttribute("name") === "pts" || c.getAttribute("typeId") === "points")
+        .reduce((total, c) => total + Number(c.getAttribute("value") || 0), 0);
+
+      const limit = Array.from(roster.getElementsByTagName("costLimit")).find((c) => c.getAttribute("name") === "pts");
+      const force = roster.getElementsByTagName("force")[0];
+      if (!force) return null;
+      const army = String(force.getAttribute("catalogueName") || "").split(" - ")[0].trim();
+
+      const units = [];
+      const selectionsOf = (node) => {
+        const wrap = child(node, "selections");
+        return wrap ? children(wrap, "selection") : [];
+      };
+
+      selectionsOf(force).forEach((sel) => {
+        const type = sel.getAttribute("type");
+        if (type !== "unit" && type !== "model") return;
+        const categoriesWrap = child(sel, "categories");
+        const categories = categoriesWrap ? children(categoriesWrap, "category") : [];
+        const primary = categories.find((c) => c.getAttribute("primary") === "true") || categories[0];
+        const category = importNormalizeCategory(primary ? primary.getAttribute("name") : "");
+
+        let count = 0;
+        const options = [];
+        const mounts = [];
+        const walk = (node, insideMagic) => {
+          selectionsOf(node).forEach((s) => {
+            const sType = s.getAttribute("type");
+            const group = String(s.getAttribute("group") || "");
+            const isMagic = insideMagic || /magic|vampiric|power|gift|arcane|talisman|enchanted|banner|standards/i.test(group);
+            if (sType === "model") count += Number(s.getAttribute("number") || 1);
+            if (sType === "mount" && !isMagic) mounts.push(s.getAttribute("name"));
+            if (!isMagic && sType !== "model" && sType !== "mount") options.push(s.getAttribute("name"));
+            walk(s, isMagic);
+          });
+        };
+        if (type === "model") count += Number(sel.getAttribute("number") || 1);
+        walk(sel, false);
+
+        units.push(importMakeUnit({
+          name: sel.getAttribute("name"),
+          count: count || 1,
+          points: sumPoints(sel),
+          category,
+          options,
+          mounts,
+        }));
+      });
+
+      if (!units.length) return null;
+      return importResult({
+        source: "New Recruit (.rosz)",
+        listName: roster.getAttribute("name") || "",
+        army,
+        maxPoints: limit ? Number(limit.getAttribute("value") || 0) : 0,
+        statedTotal: sumPoints(child(roster, "costs") || roster.ownerDocument.createElement("x")),
+        units,
+      });
+    }
+
+    async function unzipFirstEntry(arrayBuffer, extensionPattern) {
+      const view = new DataView(arrayBuffer);
+      const bytes = new Uint8Array(arrayBuffer);
+      let offset = 0;
+      while (offset + 30 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+        const method = view.getUint16(offset + 8, true);
+        const flags = view.getUint16(offset + 6, true);
+        let compressedSize = view.getUint32(offset + 18, true);
+        const nameLength = view.getUint16(offset + 26, true);
+        const extraLength = view.getUint16(offset + 28, true);
+        const name = new TextDecoder().decode(bytes.subarray(offset + 30, offset + 30 + nameLength));
+        const dataStart = offset + 30 + nameLength + extraLength;
+        if (flags & 0x08 && !compressedSize) {
+          // Grootte staat in de centrale directory; zoek die op.
+          compressedSize = findZipCentralSize(view, bytes, name);
+        }
+        const data = bytes.subarray(dataStart, dataStart + compressedSize);
+        if (!extensionPattern || extensionPattern.test(name)) {
+          if (method === 0) return new TextDecoder().decode(data);
+          if (method === 8) {
+            if (typeof DecompressionStream !== "function") throw new Error("Deze browser kan .rosz-bestanden niet uitpakken. Gebruik een recentere browser of upload de .html of tekst.");
+            const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+            return await new Response(stream).text();
+          }
+          throw new Error("Onbekende compressie in het .rosz-bestand.");
+        }
+        offset = dataStart + compressedSize;
+      }
+      return null;
+    }
+
+    function findZipCentralSize(view, bytes, wantedName) {
+      for (let i = bytes.length - 46; i >= 0; i--) {
+        if (view.getUint32(i, true) !== 0x02014b50) continue;
+        const nameLength = view.getUint16(i + 28, true);
+        const name = new TextDecoder().decode(bytes.subarray(i + 46, i + 46 + nameLength));
+        if (name === wantedName) return view.getUint32(i + 20, true);
+      }
+      return 0;
+    }
+
+    /* ---------- PDF (Ingude, of tekst-achtige PDF) ---------- */
+    let pdfJsLoading = null;
+    function loadPdfJs() {
+      if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+      if (pdfJsLoading) return pdfJsLoading;
+      pdfJsLoading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = PDFJS_URL;
+        script.async = true;
+        script.onload = () => {
+          if (!window.pdfjsLib) { reject(new Error("PDF-lezer kon niet worden geladen.")); return; }
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+          resolve(window.pdfjsLib);
+        };
+        script.onerror = () => { pdfJsLoading = null; reject(new Error("PDF-lezer kon niet worden geladen. Controleer je internetverbinding.")); };
+        document.head.appendChild(script);
+      });
+      return pdfJsLoading;
+    }
+
+    async function extractPdfLines(arrayBuffer) {
+      const pdfjsLib = await loadPdfJs();
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+      const lines = [];
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const rows = [];
+        content.items.forEach((item) => {
+          const str = String(item.str || "");
+          if (!str.trim()) return;
+          const x = item.transform[4];
+          const y = item.transform[5];
+          let row = rows.find((r) => Math.abs(r.y - y) < 2.5);
+          if (!row) { row = { y, items: [] }; rows.push(row); }
+          row.items.push({ x, str, width: item.width || 0 });
+        });
+        rows.sort((a, b) => b.y - a.y);
+        rows.forEach((row) => {
+          row.items.sort((a, b) => a.x - b.x);
+          let text = "";
+          let lastEnd = null;
+          row.items.forEach((it) => {
+            if (lastEnd !== null) text += it.x - lastEnd > 12 ? "   " : (it.x - lastEnd > 0.5 ? " " : "");
+            text += it.str;
+            lastEnd = it.x + it.width;
+          });
+          lines.push(text.replace(/\s+$/, ""));
+        });
+      }
+      return lines;
+    }
+
+    const INGUDE_PDF_LABELS = [
+      "WIZARD LEVEL", "MAGIC ITEMS", "LORES OF", "TROOP TYPE", "SPECIAL RULES", "WEAPONS", "ARMOUR", "COMMAND",
+      "MOUNT", "MAGIC", "REGEN", "WARD", "UNIT", "RULES", "SPECIAL", "UPGRADES", "WARGEAR", "OPTIONS", "EQUIPMENT",
+    ];
+
+    function parseIngudePdfLines(lines) {
+      const clean = lines.map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+      const maxMatch = clean.slice(0, 6).join(" ").match(/(\d+)\s*\/\s*(\d+)\s*pts/i);
+      if (!maxMatch) return null;
+      const units = [];
+      let category = "";
+      let current = null;
+      let label = "";
+      for (const line of clean) {
+        if (/^WEAPON PROFILES$|^WEAPON R S AP/i.test(line)) break;
+        if (/created with ingude/i.test(line)) continue;
+        const catMatch = line.match(/^(CHARACTERS|CORE|SPECIAL|RARE|MERCENARIES|ALLIES)\s+\d+\s*pts$/);
+        if (catMatch) { category = importNormalizeCategory(catMatch[1]); current = null; label = ""; continue; }
+        if (!category) continue;
+        const unitMatch = line.match(/^(.+?)\s+(\d+)\s*pts$/);
+        if (unitMatch) {
+          const head = importSplitCount(unitMatch[1]);
+          current = { name: head.name, count: head.count, points: unitMatch[2], category, options: [], command: [], mounts: [] };
+          units.push(current);
+          label = "";
+          continue;
+        }
+        if (!current) continue;
+        let rest = line;
+        const found = INGUDE_PDF_LABELS.find((l) => line === l || line.startsWith(l + " "));
+        if (found) { label = found; rest = line.slice(found.length).trim(); }
+        if (!rest) continue;
+        if (label === "WEAPONS" || label === "ARMOUR" || label === "WIZARD LEVEL") {
+          if (/^\d\+/.test(rest)) continue; // samenvattingsregel met save-waarde
+          importSplitTopLevel(rest).forEach((o) => current.options.push(o));
+        } else if (label === "COMMAND") {
+          importSplitTopLevel(rest).forEach((o) => current.options.push(o));
+        } else if (label === "MOUNT") {
+          importSplitTopLevel(rest).forEach((o) => current.mounts.push(o));
+        }
+      }
+      if (!units.length) return null;
+      const header = clean[0] || "";
+      const armyLine = clean[1] || "";
+      return importResult({
+        source: "Ingude (PDF)",
+        listName: header,
+        army: armyLine.split("·")[0].trim(),
+        maxPoints: Number(maxMatch[2]),
+        statedTotal: Number(maxMatch[1]),
+        units: units.map(importMakeUnit),
+      });
+    }
+
+    function parseArmyText(text) {
+      const value = String(text || "").replace(/ /g, " ");
+      return parseNewRecruitFullText(value) || parseIngudeText(value) || parseOwbText(value) || parseNewRecruitText(value);
+    }
+
+    async function parseArmyFile(file) {
+      const name = String(file && file.name || "").toLowerCase();
+      if (/\.pdf$/.test(name)) {
+        const lines = await extractPdfLines(await file.arrayBuffer());
+        return parseIngudePdfLines(lines) || parseArmyText(lines.join("\n"));
+      }
+      if (/\.rosz$/.test(name)) {
+        const xml = await unzipFirstEntry(await file.arrayBuffer(), /\.ros$/i);
+        return xml ? parseRosterXml(xml) : null;
+      }
+      const text = await file.text();
+      if (/\.ros$/.test(name) || /^\s*<\?xml[\s\S]*<roster/i.test(text)) return parseRosterXml(text);
+      if (/\.html?$/.test(name) || /^\s*<!doctype html|^\s*<html/i.test(text)) return parseNewRecruitHtml(text);
+      return parseArmyText(text);
+    }
+
+    function isJsonArmyFile(file) {
+      return /\.json$/i.test(String(file && file.name || "")) || String(file && file.type || "") === "application/json";
+    }
+
+    function importSlug(value) {
+      return String(value || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    }
+
+    // Bouwt een Old World Builder-achtige JSON. De punten per unit komen via
+    // één verborgen kostenpost binnen, zodat het totaal exact klopt.
+    function buildOwbJsonFromImport(data) {
+      const out = {
+        name: data.listName,
+        description: `Geïmporteerd uit ${data.source}`,
+        game: "the-old-world",
+        points: Number(data.maxPoints),
+        army: data.armySlug || importSlug(data.army) || "unknown",
+        armyComposition: data.armySlug || importSlug(data.army) || "unknown",
+        importedFrom: data.source,
+        characters: [], core: [], special: [], rare: [], mercenaries: [], allies: [],
+      };
+      data.units.forEach((unit, index) => {
+        const category = IMPORT_CATEGORIES.indexOf(unit.category) !== -1 ? unit.category : "special";
+        out[category].push({
+          id: `import-${index + 1}-${importSlug(unit.name) || "unit"}`,
+          name_en: unit.name,
+          points: 0,
+          minimum: unit.count,
+          strength: unit.count,
+          equipment: unit.equipment.map((n) => ({ name_en: n, active: true, points: 0 })),
+          armor: [],
+          options: [],
+          command: unit.command.map((n) => ({ name_en: n, active: true, points: 0 })),
+          mounts: unit.mounts.map((n) => ({ name_en: n, active: true, points: 0 })),
+          detachments: [{ name_en: "Unit cost", active: true, points: unit.points }],
+          specialRules: { name_en: "" },
+        });
+      });
+      return out;
+    }
+
+    /* ---------- Voorbeeld-pop-up ---------- */
+    const importEl = {
+      modal: document.getElementById("army-import-modal"),
+      content: document.getElementById("army-import-content"),
+    };
+    let pendingImport = null;
+
+    function closeArmyImportModal() {
+      if (!importEl.modal) return;
+      importEl.modal.classList.add("hidden");
+      importEl.modal.setAttribute("aria-hidden", "true");
+      importEl.content.innerHTML = "";
+      document.body.style.overflow = "";
+      pendingImport = null;
+    }
+
+    function renderArmyImportTotals() {
+      if (!pendingImport) return;
+      const total = pendingImport.data.units.reduce((sum, unit) => sum + unit.points, 0);
+      const maxInput = document.getElementById("army-import-max");
+      const max = Number(maxInput && maxInput.value || 0);
+      const totalNode = document.getElementById("army-import-total");
+      const warnNode = document.getElementById("army-import-warning");
+      totalNode.textContent = `Totaal herkend: ${total.toLocaleString("nl-NL")} punten${max ? ` van maximaal ${max.toLocaleString("nl-NL")}` : ""}`;
+      const warnings = [];
+      if (!max) warnings.push("Vul het maximale puntenaantal in.");
+      else if (total > max) warnings.push(`De lijst is ${total - max} punten te groot.`);
+      if (pendingImport.data.statedTotal && pendingImport.data.statedTotal !== total) {
+        warnings.push(`In het bestand staat een totaal van ${pendingImport.data.statedTotal} punten. Controleer of alle units zijn herkend.`);
+      }
+      warnNode.textContent = warnings.join(" ");
+      warnNode.classList.toggle("hidden", !warnings.length);
+    }
+
+    function openArmyImportModal(playerName, file, data) {
+      pendingImport = { playerName, file, data };
+      const guessed = data.units.some((u) => u.categoryGuessed);
+      const resolved = importResolveArmy(data);
+      importEl.content.innerHTML = `
+        <p class="army-delete-copy">Herkend als <strong>${escapeHtml(data.source)}</strong>. Controleer of alles klopt voordat je de lijst van ${escapeHtml(playerName)} opslaat.</p>
+        <div class="army-import-fields">
+          <div class="field-group">
+            <label class="label" for="army-import-name">Naam van de lijst</label>
+            <input id="army-import-name" type="text" value="${escapeHtml(data.listName)}" />
+          </div>
+          <div class="field-group">
+            <label class="label" for="army-import-army">Leger</label>
+            <select id="army-import-army">
+              <option value="">Kies een leger</option>
+              ${IMPORT_ARMIES.map((a) => `<option value="${a.slug}" ${resolved.army && resolved.army.slug === a.slug ? "selected" : ""}>${escapeHtml(a.label)}</option>`).join("")}
+            </select>
+            <p class="field-help-text" style="margin-top:4px;">${resolved.how === "units" ? "Automatisch herkend aan de units. Controleer of dit klopt." : (resolved.how === "file" ? "Overgenomen uit het bestand." : "Het leger kon niet worden herkend. Kies het zelf.")}</p>
+          </div>
+          <div class="field-group">
+            <label class="label" for="army-import-max">Maximaal aantal punten</label>
+            <input id="army-import-max" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" value="${data.maxPoints || ""}" placeholder="bijv. 1500" />
+          </div>
+        </div>
+        ${guessed ? '<p class="field-help-text" style="margin:0 0 8px;">Dit bestand vermeldt geen categorieën. Controleer per unit of de categorie klopt.</p>' : ""}
+        <div class="army-import-table-wrap">
+          <table class="army-import-table">
+            <thead><tr><th>Unit</th><th>Categorie</th><th>Punten</th></tr></thead>
+            <tbody>
+              ${data.units.map((unit, i) => `
+                <tr>
+                  <td><strong>${unit.count > 1 ? `${unit.count} ` : ""}${escapeHtml(unit.name)}</strong>${(() => {
+                    const details = unit.equipment.concat(unit.mounts);
+                    if (unit.command.some((c) => /standard bearer/i.test(c))) details.push("✓ Banner");
+                    return details.length ? `<span>${escapeHtml(details.join(", "))}</span>` : "";
+                  })()}</td>
+                  <td><select class="small-select" data-import-category="${i}">${IMPORT_CATEGORIES.map((c) => `<option value="${c}" ${c === unit.category ? "selected" : ""}>${IMPORT_CATEGORY_LABELS[c]}</option>`).join("")}</select></td>
+                  <td>${unit.points}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+        <p class="army-import-total" id="army-import-total"></p>
+        <p class="invalid-list-warning hidden" id="army-import-warning"></p>
+        <p class="field-help-text">Magic items en andere geheime keuzes worden niet getoond aan andere spelers. De stats worden net als bij een JSON-upload opgehaald.</p>
+        <div class="army-delete-actions">
+          <button type="button" class="secondary-button" id="army-import-cancel">Annuleren</button>
+          <button type="button" class="button" id="army-import-confirm">Klopt, verder</button>
+        </div>`;
+
+      importEl.content.querySelectorAll("[data-import-category]").forEach((select) => {
+        select.addEventListener("change", () => {
+          const unit = pendingImport.data.units[Number(select.dataset.importCategory)];
+          if (unit) unit.category = select.value;
+        });
+      });
+      const maxInput = document.getElementById("army-import-max");
+      maxInput.addEventListener("input", () => { maxInput.value = maxInput.value.replace(/[^0-9]/g, "").slice(0, 5); renderArmyImportTotals(); });
+      document.getElementById("army-import-cancel").addEventListener("click", closeArmyImportModal);
+      document.getElementById("army-import-confirm").addEventListener("click", () => {
+        const max = Number(maxInput.value || 0);
+        const warnNode = document.getElementById("army-import-warning");
+        const armySelect = document.getElementById("army-import-army");
+        if (!max) { warnNode.textContent = "Vul het maximale puntenaantal in."; warnNode.classList.remove("hidden"); maxInput.focus(); return; }
+        if (!armySelect.value) { warnNode.textContent = "Kies het leger."; warnNode.classList.remove("hidden"); armySelect.focus(); return; }
+        const data = pendingImport.data;
+        data.listName = document.getElementById("army-import-name").value.trim() || data.listName;
+        data.armySlug = armySelect.value;
+        data.army = (IMPORT_ARMIES.find((a) => a.slug === armySelect.value) || {}).label || "";
+        data.maxPoints = max;
+        const rawJson = buildOwbJsonFromImport(data);
+        const { playerName: player, file: chosenFile } = pendingImport;
+        closeArmyImportModal();
+        pendingArmyUpload = { playerName: player, file: chosenFile, rawJson };
+        openArmyUploadPinModal(player);
+      });
+
+      renderArmyImportTotals();
+      importEl.modal.classList.remove("hidden");
+      importEl.modal.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+    }
+
+    if (importEl.modal) {
+      document.getElementById("army-import-close").addEventListener("click", closeArmyImportModal);
+      document.getElementById("army-import-backdrop").addEventListener("click", closeArmyImportModal);
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && !importEl.modal.classList.contains("hidden")) closeArmyImportModal();
+      });
+    }
 
     /* =========================
        GEPLANDE MATCHES
