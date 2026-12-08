@@ -1893,6 +1893,11 @@
     .army-import-table td span { display: block; margin-top: 2px; font-size: 0.8rem; color: #64748b; }
     .army-import-table .small-select { min-width: 118px; height: 36px; padding: 0 26px 0 10px; background-position: calc(100% - 14px) calc(50% - 3px), calc(100% - 8px) calc(50% - 3px); }
     .army-import-total { margin: 12px 0 0; font-weight: 800; color: #0f172a; }
+    .army-import-detachment td { background: #f8fafc; }
+    .army-import-table td span.army-import-det-note { color: #166534; font-weight: 700; }
+    .army-import-table td span.army-import-det-note.is-warning { color: #b45309; }
+    .army-import-same { font-size: 0.85rem; color: #64748b; }
+    .army-import-table input.army-import-points { width: 72px; height: 36px; padding: 0 8px; border-radius: 10px; text-align: right; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -3702,6 +3707,7 @@ function buildSingleOpponentUnitHtml(playerKey, entry) {
       <div class="opponent-unit-top">
         <div>
           <p class="opponent-unit-name">${escapeHtml(formatDisplayText(unitLabel))}</p>
+          ${entry.detachmentOf ? `<p class="opponent-unit-note">Detachment van ${escapeHtml(formatDisplayText(entry.detachmentOf))}</p>` : ""}
         </div>
       </div>
       <div class="opponent-unit-controls">
@@ -3852,6 +3858,7 @@ function buildListSummaryEntryHtml(entry) {
   const unitLabel = entry.quantity > 1 ? `${entry.quantity} ${entry.name}` : entry.name;
   const characteristicsHtml = buildCharacteristicsTable(entry.characteristics);
   const lines = [];
+  if (entry.detachmentOf) lines.push(`<p class="list-summary-line"><strong>Detachment van:</strong> ${escapeHtml(formatDisplayText(entry.detachmentOf))}</p>`);
   if (entry.quantity > 1) lines.push(`<p class="list-summary-line"><strong>Unit Size:</strong> ${escapeHtml(entry.quantity)}</p>`);
   if (entry.commandSummary) lines.push(`<p class="list-summary-line"><strong>Command:</strong> ${escapeHtml(formatDisplayText(entry.commandSummary))}</p>`);
   if (entry.equipmentSummary) lines.push(`<p class="list-summary-line"><strong>Equipment:</strong> ${escapeHtml(formatDisplayText(entry.equipmentSummary))}</p>`);
@@ -4945,6 +4952,7 @@ document.addEventListener("keydown", (event) => {
       /^(light|heavy|full plate|plate|chain) armou?r$/, /^shields?$/, /^barding$/, /^calloused hide$/, /^scaly skin$/,
       /^(wizard )?level \d( wizard)?$/, /^wizard level \d$/,
     ];
+    const IMPORT_HIDDEN_DETACHMENTS = /fanatic|nasty skulker/i;
     const IMPORT_COMMAND_PATTERNS = [/battle standard bearer/, /standard bearer/, /musician/, /^general$/];
 
     function importClean(value) {
@@ -5011,6 +5019,20 @@ document.addEventListener("keydown", (event) => {
       };
       const equipment = [];
       const command = [];
+      const detachments = [];
+      unit.rawOptions = unit.rawOptions.filter((option) => {
+        const match = String(option || "").trim().match(/^(\d+)\s*x\s+([^\[\]+]+)(.*)$/i);
+        if (!match) return true;
+        // Geheime detachments (zoals Fanatics) blijven verborgen en tellen mee
+        // bij de regimental unit. Gelijk houden met de Apps Script-instelling
+        // HIDDEN_CHARACTERISTICS_PROFILE_CONFIG.
+        if (IMPORT_HIDDEN_DETACHMENTS.test(match[2])) return false;
+        const gear = String(match[3] || "").replace(/[\[\]]/g, " ").split("+").map(importClean).filter((g) => g && importIsVisibleEquipment(g));
+        const tokens = String(match[3] || "").replace(/[\[\]]/g, " ").split("+").map((t) => t.trim()).filter(Boolean);
+        detachments.push({ name: importClean(match[2]), count: Number(match[1]) || 1, equipment: gear, tokens });
+        return false;
+      });
+      unit.detachments = detachments;
       unit.rawOptions.concat(unit.commandExtra).forEach((option) => {
         // "Battle Standard Bearer [War Banner]" -> alleen de rol, niet de banner.
         const commandName = importCommandName(option);
@@ -5032,11 +5054,26 @@ document.addEventListener("keydown", (event) => {
     }
 
     function importResult(fields) {
-      const units = fields.units || [];
+      // Detachments worden aparte regels direct onder hun regimental unit.
+      // Hun punten staan niet los in tekstbestanden; die vult de speler in.
+      const units = [];
+      (fields.units || []).forEach((unit) => {
+        const parentIndex = units.length;
+        unit.filePoints = unit.points;
+        units.push(unit);
+        (unit.detachments || []).forEach((det) => {
+          units.push({
+            name: det.name, count: det.count, points: 0, category: unit.category, categoryGuessed: false,
+            rawOptions: [], equipment: det.equipment || [], tokens: det.tokens || [], command: [], mounts: [], detachments: [],
+            isDetachment: true, parentIndex, pointsUnknown: true,
+          });
+        });
+      });
       return {
         source: fields.source,
         listName: String(fields.listName || "").trim() || "Geïmporteerde lijst",
         army: String(fields.army || "").trim(),
+        composition: String(fields.composition || "").trim(),
         maxPoints: Number(fields.maxPoints || 0) || 0,
         statedTotal: Number(fields.statedTotal || 0) || 0,
         units,
@@ -5085,6 +5122,7 @@ document.addEventListener("keydown", (event) => {
       const lines = text.split(/\r?\n/).map((l) => l.trim());
       let listName = "";
       let army = "";
+      let composition = "";
       let maxPoints = 0;
       const headerIndex = lines.findIndex((l) => /\[\s*\d+\s*pts\s*\]\s*$/i.test(l) && !/^\+\+/.test(l));
       if (headerIndex !== -1) {
@@ -5095,6 +5133,9 @@ document.addEventListener("keydown", (event) => {
         army = /^warhammer:? the old world\s*,/i.test(armyLine)
           ? (armyLine.split(",")[1] || "").trim()
           : armyLine.split("·")[0].trim();
+        composition = /^warhammer:? the old world\s*,/i.test(armyLine)
+          ? (armyLine.split(",")[2] || "").trim()
+          : (armyLine.split("·")[1] || "").trim();
       }
       const units = [];
       let category = "";
@@ -5114,7 +5155,7 @@ document.addEventListener("keydown", (event) => {
       });
       if (!units.length) return null;
       const source = /old world builder/i.test(text) ? "Old World Builder (tekst)" : "Ingude (tekst)";
-      return importResult({ source, listName, army, maxPoints, units: units.map(importMakeUnit) });
+      return importResult({ source, listName, army, composition, maxPoints, units: units.map(importMakeUnit) });
     }
 
     /* ---------- Leger herkennen aan de units ---------- */
@@ -5544,8 +5585,23 @@ document.addEventListener("keydown", (event) => {
         importedFrom: data.source,
         characters: [], core: [], special: [], rare: [], mercenaries: [], allies: [],
       };
+      const importCost = (points) => [{ name_en: "Unit cost", selected: [{ name_en: "Unit cost", points }] }];
       data.units.forEach((unit, index) => {
+        if (unit.isDetachment) return;
         const category = IMPORT_CATEGORIES.indexOf(unit.category) !== -1 ? unit.category : "special";
+        const realDetachments = data.units
+          .map((d, i) => ({ d, i }))
+          .filter(({ d }) => d.isDetachment && d.parentIndex === index)
+          .map(({ d, i }) => ({
+            id: `import-${i + 1}-${importSlug(d.name) || "detachment"}`,
+            name_en: d.name,
+            points: 0,
+            strength: d.count,
+            equipment: d.equipment.map((n) => ({ name_en: n, active: true, points: 0 })),
+            armor: [], options: [],
+            items: importCost(d.points),
+            specialRules: { name_en: "Detachment" },
+          }));
         out[category].push({
           id: `import-${index + 1}-${importSlug(unit.name) || "unit"}`,
           name_en: unit.name,
@@ -5557,11 +5613,129 @@ document.addEventListener("keydown", (event) => {
           options: [],
           command: unit.command.map((n) => ({ name_en: n, active: true, points: 0 })),
           mounts: unit.mounts.map((n) => ({ name_en: n, active: true, points: 0 })),
-          detachments: [{ name_en: "Unit cost", active: true, points: unit.points }],
+          detachments: [{ name_en: "Unit cost", active: true, points: unit.points }].concat(realDetachments),
           specialRules: { name_en: "" },
         });
       });
       return out;
+    }
+
+    /* ---------- Detachment-punten uit Old World Builder-gegevens ---------- */
+    const OWB_DATA_URL = "https://old-world-builder.com/games/the-old-world/";
+    const owbArmyDataCache = {};
+
+    function loadOwbArmyData(slug) {
+      if (!slug) return Promise.resolve(null);
+      if (!owbArmyDataCache[slug]) {
+        owbArmyDataCache[slug] = fetch(`${OWB_DATA_URL}${encodeURIComponent(slug)}.json`, { cache: "force-cache" })
+          .then((response) => (response.ok ? response.json() : null))
+          .catch(() => null)
+          .then((data) => { if (!data) delete owbArmyDataCache[slug]; return data; });
+      }
+      return owbArmyDataCache[slug];
+    }
+
+    function owbToken(value) {
+      return String(value || "").toLowerCase()
+        .replace(/\{[^}]*\}/g, " ").replace(/\([^)]*\)/g, " ").replace(/[’']/g, "")
+        .replace(/[^a-z0-9]+/g, " ").trim()
+        .split(" ").map((w) => (w.length > 3 ? w.replace(/s$/, "") : w)).join(" ");
+    }
+
+    function owbItemTokens(name) {
+      return String(name || "").split(",").map(owbToken).filter(Boolean);
+    }
+
+    // Schat de punten van een detachment op basis van de Old World Builder-
+    // gegevens en de opties die in het tekstbestand staan.
+    function estimateDetachmentPoints(armyData, detachment, composition) {
+      if (!armyData) return null;
+      const nameKey = owbToken(detachment.name);
+      const candidates = [];
+      Object.keys(armyData).forEach((category) => {
+        (Array.isArray(armyData[category]) ? armyData[category] : []).forEach((unit) => {
+          if (unit && unit.detachment && owbToken(unit.name_en) === nameKey) candidates.push(unit);
+        });
+      });
+      if (!candidates.length) return null;
+      const renegade = /renegade/i.test(composition || "");
+      const preferred = candidates.filter((u) => /\{renegade\}/i.test(u.name_en) === renegade);
+      const pool = preferred.length ? preferred : candidates;
+
+      const textTokens = new Set((detachment.tokens || []).map(owbToken).filter(Boolean));
+      const count = Math.max(1, Number(detachment.count || 1));
+      const cost = (item) => Number(item.points || 0) * (item.perModel ? count : 1);
+      const matches = (item) => {
+        const tokens = owbItemTokens(item.name_en);
+        // Score = totale lengte van de herkende namen, zodat "Repeater handgun"
+        // zwaarder telt dan "Handgun".
+        return tokens.length && tokens.every((t) => textTokens.has(t)) ? tokens.join(" ").length : 0;
+      };
+
+      const evaluate = (unit) => {
+        let total = Number(unit.points || 0) * count;
+        let uncertain = false;
+        let matched = 0;
+        ["equipment", "armor"].forEach((key) => {
+          const items = Array.isArray(unit[key]) ? unit[key] : [];
+          if (!items.length) return;
+          const best = items.map((item) => ({ item, score: matches(item) })).sort((a, b) => b.score - a.score)[0];
+          if (best && best.score) { total += cost(best.item); matched += best.score; return; }
+          const fallback = items.find((item) => item.active);
+          if (fallback) total += cost(fallback);
+          if (key === "equipment" && items.length > 1) uncertain = true;
+        });
+        const options = Array.isArray(unit.options) ? unit.options : [];
+        const exclusive = options.filter((o) => o.exclusive);
+        options.filter((o) => !o.exclusive).forEach((o) => {
+          const score = matches(o);
+          if (score) { total += cost(o); matched += score; }
+        });
+        if (exclusive.length) {
+          const best = exclusive.map((item) => ({ item, score: matches(item) })).sort((a, b) => b.score - a.score)[0];
+          if (best && best.score) { total += cost(best.item); matched += best.score; }
+          else { const fallback = exclusive.find((o) => o.active); if (fallback) total += cost(fallback); }
+        }
+        return { points: total, uncertain, matched };
+      };
+
+      return pool.map(evaluate).sort((a, b) => b.matched - a.matched)[0];
+    }
+
+    async function fillDetachmentEstimates() {
+      if (!pendingImport) return;
+      const current = pendingImport;
+      const armySelect = document.getElementById("army-import-army");
+      const slug = armySelect ? armySelect.value : "";
+      const detachments = current.data.units.map((u, i) => ({ u, i })).filter(({ u }) => u.isDetachment);
+      if (!detachments.length) return;
+      detachments.forEach(({ i }) => {
+        const note = importEl.content.querySelector(`[data-import-det-note="${i}"]`);
+        if (note) note.textContent = slug ? "Punten worden opgezocht..." : "Kies eerst het leger.";
+      });
+      const armyData = await loadOwbArmyData(slug);
+      if (pendingImport !== current) return;
+      detachments.forEach(({ u, i }) => {
+        const note = importEl.content.querySelector(`[data-import-det-note="${i}"]`);
+        const input = importEl.content.querySelector(`[data-import-det-points="${i}"]`);
+        const estimate = estimateDetachmentPoints(armyData, u, current.data.composition);
+        if (!estimate) {
+          if (note) note.textContent = armyData ? "Niet gevonden in Old World Builder. Vul de punten zelf in." : "Old World Builder-gegevens niet bereikbaar. Vul de punten zelf in.";
+          return;
+        }
+        if (input && (!input.value || input.dataset.auto === "1")) {
+          input.value = String(estimate.points);
+          input.dataset.auto = "1";
+          input.dispatchEvent(new Event("input"));
+          input.dataset.auto = "1";
+        }
+        if (note) {
+          note.textContent = estimate.uncertain
+            ? `Geschat op ${estimate.points} punten, maar het wapen staat niet in het bestand. Controleer dit.`
+            : `Berekend met Old World Builder: ${estimate.points} punten. Controleer of dit klopt.`;
+          note.classList.toggle("is-warning", !!estimate.uncertain);
+        }
+      });
     }
 
     /* ---------- Voorbeeld-pop-up ---------- */
@@ -5623,11 +5797,17 @@ document.addEventListener("keydown", (event) => {
           </div>
         </div>
         ${guessed ? '<p class="field-help-text" style="margin:0 0 8px;">Dit bestand vermeldt geen categorieën. Controleer per unit of de categorie klopt.</p>' : ""}
+        ${data.units.some((u) => u.isDetachment) ? '<p class="field-help-text" style="margin:0 0 8px;">Deze lijst heeft detachments. Hun punten worden opgezocht in Old World Builder en gaan af van de regimental unit. Controleer ze, of upload de .json.</p>' : ""}
         <div class="army-import-table-wrap">
           <table class="army-import-table">
             <thead><tr><th>Unit</th><th>Categorie</th><th>Punten</th></tr></thead>
             <tbody>
-              ${data.units.map((unit, i) => `
+              ${data.units.map((unit, i) => unit.isDetachment ? `
+                <tr class="army-import-detachment">
+                  <td><strong>↳ ${unit.count > 1 ? `${unit.count} ` : ""}${escapeHtml(unit.name)}</strong><span>Detachment van ${escapeHtml(data.units[unit.parentIndex].name)}. Losse unit voor Victory Points.</span><span class="army-import-det-note" data-import-det-note="${i}"></span></td>
+                  <td><span class="army-import-same" data-import-det-category="${i}">${IMPORT_CATEGORY_LABELS[unit.category] || ""}</span></td>
+                  <td><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" class="army-import-points" data-import-det-points="${i}" placeholder="pts" value="${unit.points || ""}" aria-label="Punten van ${escapeHtml(unit.name)}" /></td>
+                </tr>` : `
                 <tr>
                   <td><strong>${unit.count > 1 ? `${unit.count} ` : ""}${escapeHtml(unit.name)}</strong>${(() => {
                     const details = unit.equipment.concat(unit.mounts);
@@ -5635,7 +5815,7 @@ document.addEventListener("keydown", (event) => {
                     return details.length ? `<span>${escapeHtml(details.join(", "))}</span>` : "";
                   })()}</td>
                   <td><select class="small-select" data-import-category="${i}">${IMPORT_CATEGORIES.map((c) => `<option value="${c}" ${c === unit.category ? "selected" : ""}>${IMPORT_CATEGORY_LABELS[c]}</option>`).join("")}</select></td>
-                  <td>${unit.points}</td>
+                  <td><span data-import-points="${i}">${unit.points}</span></td>
                 </tr>`).join("")}
             </tbody>
           </table>
@@ -5650,8 +5830,30 @@ document.addEventListener("keydown", (event) => {
 
       importEl.content.querySelectorAll("[data-import-category]").forEach((select) => {
         select.addEventListener("change", () => {
-          const unit = pendingImport.data.units[Number(select.dataset.importCategory)];
+          const index = Number(select.dataset.importCategory);
+          const unit = pendingImport.data.units[index];
           if (unit) unit.category = select.value;
+          pendingImport.data.units.forEach((det, i) => {
+            if (det.isDetachment && det.parentIndex === index) {
+              det.category = select.value;
+              const label = importEl.content.querySelector(`[data-import-det-category="${i}"]`);
+              if (label) label.textContent = IMPORT_CATEGORY_LABELS[select.value] || "";
+            }
+          });
+        });
+      });
+      importEl.content.querySelectorAll("[data-import-det-points]").forEach((input) => {
+        input.addEventListener("input", (event) => {
+          if (event.isTrusted) input.dataset.auto = "0";
+          input.value = input.value.replace(/[^0-9]/g, "").slice(0, 4);
+          const det = pendingImport.data.units[Number(input.dataset.importDetPoints)];
+          det.points = Number(input.value || 0);
+          const parent = pendingImport.data.units[det.parentIndex];
+          const used = pendingImport.data.units.filter((u) => u.isDetachment && u.parentIndex === det.parentIndex).reduce((sum, u) => sum + u.points, 0);
+          parent.points = parent.filePoints - used;
+          const cell = importEl.content.querySelector(`[data-import-points="${det.parentIndex}"]`);
+          if (cell) cell.textContent = parent.points;
+          renderArmyImportTotals();
         });
       });
       const maxInput = document.getElementById("army-import-max");
@@ -5663,6 +5865,12 @@ document.addEventListener("keydown", (event) => {
         const armySelect = document.getElementById("army-import-army");
         if (!max) { warnNode.textContent = "Vul het maximale puntenaantal in."; warnNode.classList.remove("hidden"); maxInput.focus(); return; }
         if (!armySelect.value) { warnNode.textContent = "Kies het leger."; warnNode.classList.remove("hidden"); armySelect.focus(); return; }
+        const badDetachment = pendingImport.data.units.find((u) => u.isDetachment && (!u.points || pendingImport.data.units[u.parentIndex].points <= 0));
+        if (badDetachment) {
+          warnNode.textContent = `Vul de punten van ${badDetachment.name} in. Die moeten lager zijn dan de punten van de regimental unit.`;
+          warnNode.classList.remove("hidden");
+          return;
+        }
         const data = pendingImport.data;
         data.listName = document.getElementById("army-import-name").value.trim() || data.listName;
         data.armySlug = armySelect.value;
@@ -5676,6 +5884,8 @@ document.addEventListener("keydown", (event) => {
       });
 
       renderArmyImportTotals();
+      document.getElementById("army-import-army").addEventListener("change", fillDetachmentEstimates);
+      fillDetachmentEstimates();
       importEl.modal.classList.remove("hidden");
       importEl.modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
